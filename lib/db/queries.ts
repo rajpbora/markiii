@@ -149,6 +149,58 @@ export async function lockSpec(
   if (error) throw new Error(`lockSpec: ${error.message}`);
 }
 
+// ── Gap elicitation (M3) ─────────────────────────────────────────────────────────
+// Site-specific / operational inputs the brochure can't supply. Gaps are skippable
+// and never gate progress; status='submitted' only records that the SME reviewed them.
+
+export interface GapRow {
+  answers: Record<string, string>;
+  na: Record<string, boolean>;
+  status: "draft" | "submitted";
+  updated_by: string | null;
+}
+
+export async function getGaps(runId: string): Promise<GapRow | null> {
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("gap_inputs")
+    .select("answers, na, status, updated_by")
+    .eq("run_id", runId)
+    .maybeSingle();
+  if (error) throw new Error(`getGaps: ${error.message}`);
+  if (!data) return null;
+  const d = data as Record<string, unknown>;
+  return {
+    answers: (d.answers ?? {}) as Record<string, string>,
+    na: (d.na ?? {}) as Record<string, boolean>,
+    status: (d.status as "draft" | "submitted") ?? "draft",
+    updated_by: (d.updated_by ?? null) as string | null,
+  };
+}
+
+interface UpsertGapsInput {
+  answers: Record<string, string>;
+  na: Record<string, boolean>;
+  status: "draft" | "submitted";
+  updatedBy: string | null;
+}
+
+export async function upsertGaps(runId: string, input: UpsertGapsInput): Promise<void> {
+  const db = getServerClient();
+  const { error } = await db.from("gap_inputs").upsert(
+    {
+      run_id: runId,
+      answers: input.answers,
+      na: input.na,
+      status: input.status,
+      updated_by: input.updatedBy,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "run_id" },
+  );
+  if (error) throw new Error(`upsertGaps: ${error.message}`);
+}
+
 export interface AuditEntry {
   actor: string;
   action: string;

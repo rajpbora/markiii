@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Loader2, ArrowRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   EQUIPMENT_SPEC_FIELDS,
   SPEC_GROUP_LABELS,
@@ -42,6 +44,7 @@ export function SpecGate({
   runId: string;
   initial: InitialSpec | null;
 }) {
+  const router = useRouter();
   const [spec, setSpec] = useState<EquipmentSpec>(initial?.spec ?? emptySpec());
   const [fieldStatus, setFieldStatus] = useState<SpecFieldStatusMap>(
     initial?.field_status ??
@@ -266,11 +269,14 @@ export function SpecGate({
       />
 
       {locked && (
-        <div className="mt-4 flex items-center gap-2 text-ink-muted">
-          <ArrowRight className="size-[15px]" aria-hidden />
-          <span className="ui-label">
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <span className="ui-label text-ink-muted">
             Next: gap elicitation (step 3) — then URS → IQ → OQ → PQ generation.
           </span>
+          <Button onClick={() => router.push(`/gaps?run=${runId}`)}>
+            Continue to gap elicitation
+            <ArrowRight aria-hidden />
+          </Button>
         </div>
       )}
     </div>
