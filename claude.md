@@ -40,3 +40,54 @@ Models (env-swappable, do not hardcode):
 - ANTHROPIC_MODEL_DRAFT=claude-opus-4-8  (document drafting)
 
 ## Repo structure (create this)
+/app
+/(wizard)/page.tsx                 # step 1: equipment intake
+/(wizard)/verify/page.tsx          # step 2: SME spec-verification gate
+/(wizard)/gaps/page.tsx            # step 3: gap elicitation
+/(wizard)/workspace/page.tsx       # step 4: URS/IQ/OQ/PQ/RTM/VSR with status badges
+/api/route-activity/route.ts
+/api/discover-brochure/route.ts
+/api/extract-spec/route.ts
+/api/generate-document/route.ts    # enforces prerequisites
+/api/assemble-rtm/route.ts
+/api/review-compliance/route.ts
+/api/export/route.ts
+/lib
+/agents/router.ts                  # activity -> doc set + dependency DAG (deterministic)
+/agents/discoverer.ts              # web_search -> datasheet -> EquipmentSpec
+/agents/drafter.ts                 # per-doc generation w/ IDs, test-script tables, citations, gaps
+/agents/rtm.ts                     # derive RTM from emitted IDs
+/agents/reviewer.ts                # required-items checklist + regulatory notes
+/clients/anthropic.ts
+/schemas/equipmentSpec.ts
+/schemas/urs.ts  /schemas/iq.ts  /schemas/oq.ts  /schemas/pq.ts  /schemas/vsr.ts
+/schemas/fieldEditability.ts       # field class map: editable | locked-from-spec | system-generated | signature
+/workflow/dag.ts                   # prerequisite enforcement
+/workflow/stateMachine.ts          # Locked->Active->In Progress->Awaiting Signature->Signed + sign() unlock
+/db/supabase.ts  /db/queries.ts
+/components
+/workflow/WorkflowRail.tsx  /workflow/StepItem.tsx  /workflow/StatusBadge.tsx
+/document/FormViewEditor.tsx  /document/DocField.tsx  /document/TestScriptTable.tsx
+/document/SignatureBlock.tsx  /document/SignatureModal.tsx
+/activity/AuditFeed.tsx
+/styles/tokens.css                   # design tokens from docs/design-guidelines.md
+/data
+rulebook.json                      # from docs/playbook.md §10
+/fixtures/sejong-grc-spec.json     # cached resolved datasheet + extracted spec
+/supabase/migrations
+/docs/playbook.md  /docs/design-guidelines.md  /docs/mock.html
+.env.local.example
+
+## Milestones (ordered; commit after each)
+- M0 Scaffold: Next.js + TS + Tailwind + shadcn/ui + Supabase + env example; wire the design tokens (IBM Plex, palette, status colors) so everything inherits the look; boots & typechecks.
+- M1 Rulebook + Router + DAG + status model: seed rulebook.json; router returns Core-6 set + dependency graph; workflow/dag.ts enforces prerequisites; workflow/stateMachine.ts defines Locked->Active->In Progress->Awaiting Signature->Signed; wizard step 1.
+- M2 Brochure discovery + extraction + verification gate: discover_brochure (web_search) -> EquipmentSpec with source refs; disambiguation follow-ups; CACHE the Sejong fixture; SME verification UI (confirm/edit/mark-unknown/lock).
+- M3 Gap elicitation: derive the "still missing" checklist from the doc schemas; collect site utilities, PQ product/recipe, acceptance criteria, SOP refs.
+- M4 Sequential generation engine (CORE): generate URS -> IQ -> OQ -> PQ in dependency order; stable IDs; IQ/OQ/PQ as structured test-script tables; citations + gap markers; emit each document's field-editability map.
+- M5 RTM assembly (derived) + VSR (terminal).
+- M6 Workflow, sign-off & form-view editor (DEMO CENTERPIECE): render each doc into the form-view editor (editable / locked-from-spec / system-generated / signature fields); the WorkflowRail with all six statuses; Approve & Sign per document; signing flips it to Signed and activates the next with the unlock motion; AuditFeed of edits + signatures. Enforce only the signature gate.
+- M7 Compliance review + audit log + .docx export.
+- M8 Polish + seed the Sejong GRC-S scenario end-to-end (incl. running offline from the fixture); write docs/DEMO.md.
+
+## Definition of done (demo acceptance)
+For the seeded Sejong rotary-tablet-press scenario, with no manual code intervention: equipment intake -> WorkflowRail shows all six steps with statuses (only URS Active, rest Locked) -> brochure discovery with a disambiguation question -> spec-verification gate (citations, editable, lockable) -> gap checklist -> URS then IQ then OQ then PQ generated in order (IQ/OQ/PQ as executable test scripts with acceptance criteria + blank result columns, citations, gap markers) -> each doc opens in the FORM-VIEW EDITOR with editable vs locked-from-spec vs system-generated vs signature fields -> Approve & Sign on a document flips it to Signed and ACTIVATES THE NEXT (the sign->unlock path works for at least URS->IQ->OQ) -> a derived RTM linking every URS requirement to a test case + status -> a VSR -> a compliance checklist -> downloadable .docx set -> an AuditFeed logging edits + signatures. Only the signature is gated (fields may be dummy/blank). Runs locally (npm run dev) and typechecks clean; can run offline from the fixture.
