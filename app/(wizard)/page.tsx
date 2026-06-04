@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { WorkflowRail } from "@/components/workflow/WorkflowRail";
@@ -9,6 +10,7 @@ import type { WorkflowState } from "@/lib/workflow/stateMachine";
 
 interface RouteResponse {
   matched: boolean;
+  runId?: string;
   routing: {
     documents: RoutedDocument[];
     activityLabel: string | null;
@@ -23,6 +25,7 @@ interface RouteResponse {
 const DEMO = "we just received a Sejong rotary tablet press for our lab";
 
 export default function IntakePage() {
+  const router = useRouter();
   const [text, setText] = useState(DEMO);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<RouteResponse | null>(null);
@@ -45,7 +48,12 @@ export default function IntakePage() {
         setError("No matching activity in the rulebook for that input.");
         setResult(null);
       } else {
+        // The run is the source of truth from here on — carry it to the SME gate.
         setResult(data);
+        if (data.runId) {
+          router.push(`/verify?run=${data.runId}`);
+          return; // keep the spinner up through navigation
+        }
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Network error");

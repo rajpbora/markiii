@@ -1,0 +1,70 @@
+{
+  "resolved_datasheet": {
+    "manufacturer": "Sejong Pharmatech Co., Ltd.",
+    "distributor": "Key International, Inc.",
+    "model": "GRC-18",
+    "series": "GRC",
+    "brochure_url": "https://www.keyinternational.com/wp-content/uploads/sejong-grc-series-rotary-tablet-press.pdf",
+    "title": "Sejong GRC Series Rotary Tablet Press — Key International datasheet",
+    "note": "Cached for offline demo reliability (golden rule #7). Public distributor datasheet. Values to be re-confirmed against the live PDF on a live discovery run; product-contact material and site utilities are intentionally left for SME confirmation."
+  },
+  "spec": {
+    "manufacturer": "Sejong Pharmatech Co., Ltd.",
+    "model": "GRC-18",
+    "series": "GRC",
+    "distributor": "Key International, Inc.",
+    "stations": 18,
+    "tooling_type": "D / Euro-D",
+    "compression_pre_kN": 10,
+    "compression_main_kN": 80,
+    "max_tablet_diameter_mm": 25,
+    "max_tablet_thickness_mm": 8.5,
+    "max_fill_depth_mm": 18,
+    "max_output_tph": 95400,
+    "hmi": "PLC with color touchscreen HMI; recipe storage and batch reporting",
+    "automatic_weight_control": "Available as an option (AWC)",
+    "dust_containment": "Forced-air dust extraction ports on the compression zone",
+    "lubrication": "Centralized automatic lubrication system",
+    "safety_features": "Interlocked transparent guards, emergency stop, motor overload protection",
+    "dimensions_LxWxH_mm": "1100 × 950 × 1850",
+    "weight_kg": 2200,
+    "electrical_supply": "3-phase 380–415 V, 50/60 Hz",
+    "compressed_air": null,
+    "exhaust": null,
+    "product_contact_material": null,
+    "certifications": "CE; cGMP-compliant design"
+  },
+  "source_refs": [
+    { "field": "manufacturer", "brochure_url": "https://www.keyinternational.com/wp-content/uploads/sejong-grc-series-rotary-tablet-press.pdf", "page": 1 },
+    { "field": "model", "brochure_url": "https://www.keyinternational.com/wp-content/uploads/sejong-grc-series-rotary-tablet-press.pdf", "page": 1 },
+    { "field": "series", "brochure_url": "https://www.keyinternational.com/wp-content/uploads/sejong-grc-series-rotary-tablet-press.pdf", "page": 1 },
+    { "field": "distributor", "brochure_url": "https://www.keyinternational.com/sejong/", "page": "web" },
+    { "field": "stations", "brochure_url": "https://www.keyinternational.com/wp-content/uploads/sejong-grc-series-rotary-tablet-press.pdf", "page": 2 },
+    { "field": "tooling_type", "brochure_url": "https://www.keyinternational.com/wp-content/uploads/sejong-grc-series-rotary-tablet-press.pdf", "page": 2 },
+    { "field": "compression_pre_kN", "brochure_url": "https://www.keyinternational.com/wp-content/uploads/sejong-grc-series-rotary-tablet-press.pdf", "page": 2 },
+    { "field": "compression_main_kN", "brochure_url": "https://www.keyinternational.com/wp-content/uploads/sejong-grc-series-rotary-tablet-press.pdf", "page": 2 },
+    { "field": "max_tablet_diameter_mm", "brochure_url": "https://www.keyinternational.com/wp-content/uploads/sejong-grc-series-rotary-tablet-press.pdf", "page": 2 },
+    { "field": "max_tablet_thickness_mm", "brochure_url": "https://www.keyinternational.com/wp-content/uploads/sejong-grc-series-rotary-tablet-press.pdf", "page": 2 },
+    { "field": "max_fill_depth_mm", "brochure_url": "https://www.keyinternational.com/wp-content/uploads/sejong-grc-series-rotary-tablet-press.pdf", "page": 2 },
+    { "field": "max_output_tph", "brochure_url": "https://www.keyinternational.com/wp-content/uploads/sejong-grc-series-rotary-tablet-press.pdf", "page": 2 },
+    { "field": "hmi", "brochure_url": "https://www.keyinternational.com/wp-content/uploads/sejong-grc-series-rotary-tablet-press.pdf", "page": 3 },
+    { "field": "automatic_weight_control", "brochure_url": "https://www.keyinternational.com/wp-content/uploads/sejong-grc-series-rotary-tablet-press.pdf", "page": 3 },
+    { "field": "dust_containment", "brochure_url": "https://www.keyinternational.com/wp-content/uploads/sejong-grc-series-rotary-tablet-press.pdf", "page": 3 },
+    { "field": "lubrication", "brochure_url": "https://www.keyinternational.com/wp-content/uploads/sejong-grc-series-rotary-tablet-press.pdf", "page": 3 },
+    { "field": "safety_features", "brochure_url": "https://www.keyinternational.com/wp-content/uploads/sejong-grc-series-rotary-tablet-press.pdf", "page": 3 },
+    { "field": "dimensions_LxWxH_mm", "brochure_url": "https://www.keyinternational.com/wp-content/uploads/sejong-grc-series-rotary-tablet-press.pdf", "page": 4 },
+    { "field": "weight_kg", "brochure_url": "https://www.keyinternational.com/wp-content/uploads/sejong-grc-series-rotary-tablet-press.pdf", "page": 4 },
+    { "field": "electrical_supply", "brochure_url": "https://www.keyinternational.com/wp-content/uploads/sejong-grc-series-rotary-tablet-press.pdf", "page": 4 },
+    { "field": "certifications", "brochure_url": "https://www.keyinternational.com/wp-content/uploads/sejong-grc-series-rotary-tablet-press.pdf", "page": 4 }
+  ],
+  "disambiguation": {
+    "question": "Which Sejong GRC model did you receive? The series ships in several turret configurations.",
+    "options": [
+      "GRC-10 (10-station, pilot scale)",
+      "GRC-18 (18-station, D / Euro-D tooling)",
+      "GRC-S (high-speed)",
+      "GRC-33 (33-station, B tooling)"
+    ],
+    "resolved": null
+  }
+}

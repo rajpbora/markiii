@@ -1,0 +1,190 @@
+import { getServerClient } from "./supabase";
+import type { RoutingResult } from "../agents/router";
+import type { WorkflowState } from "../workflow/stateMachine";
+import type {
+  SpecPayload,
+  SpecFieldStatusMap,
+  EquipmentSpec,
+} from "../schemas/equipmentSpec";
+import type { Signer } from "../workflow/stateMachine";
+
+// Server-side persistence layer (golden rule: Supabase run-id is the source of
+// truth across wizard steps). Centralizes all DB access so routes stay thin and
+// the spec-lock gate lives in exactly one place: assertSpecLocked().
+
+export interface RunRow {
+  id: string;
+  activity_key: string;
+  intake_text: string | null;
+  equipment_label: string | null;
+  routing: RoutingResult | null;
+  workflow_state: WorkflowState | null;
+}
+
+export interface SpecRow extends Omit<SpecPayload, "field_status"> {
+  status: "draft" | "locked";
+  field_status: SpecFieldStatusMap | null;
+  locked_by: string | null;
+  locked_at: string | null;
+}
+
+/** Thrown when generation is attempted before the SME has locked the spec. */
+export class SpecNotLockedError extends Error {
+  constructor(runId: string) {
+    super(`Equipment spec for run ${runId} is not locked. Lock the spec at the verification gate before generating any document.`);
+    this.name = "SpecNotLockedError";
+  }
+}
+
+interface CreateRunInput {
+  activityKey: string;
+  intakeText: string;
+  equipmentLabel: string | null;
+  routing: RoutingResult;
+  workflowState: WorkflowState;
+}
+
+/** Insert a qualification run and return its id (carried as ?run=<id> downstream). */
+export async function createRun(input: CreateRunInput): Promise<string> {
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("runs")
+    .insert({
+      activity_key: input.activityKey,
+      intake_text: input.intakeText,
+      equipment_label: input.equipmentLabel,
+      routing: input.routing,
+      workflow_state: input.workflowState,
+    })
+    .select("id")
+    .single();
+  if (error) throw new Error(`createRun: ${error.message}`);
+  return (data as { id: string }).id;
+}
+
+export async function getRun(runId: string): Promise<RunRow | null> {
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("runs")
+    .select("id, activity_key, intake_text, equipment_label, routing, workflow_state")
+    .eq("id", runId)
+    .maybeSingle();
+  if (error) throw new Error(`getRun: ${error.message}`);
+  return (data as RunRow | null) ?? null;
+}
+
+function rowToSpec(data: Record<string, unknown> | null): SpecRow | null {
+  if (!data) return null;
+  return {
+    spec: data.spec as EquipmentSpec,
+    source_refs: (data.source_refs ?? []) as SpecPayload["source_refs"],
+    disambiguation: (data.disambiguation ?? null) as SpecPayload["disambiguation"],
+    brochure_url: (data.brochure_url ?? null) as string | null,
+    field_status: (data.field_status ?? null) as SpecFieldStatusMap | null,
+    status: (data.status as "draft" | "locked") ?? "draft",
+    locked_by: (data.locked_by ?? null) as string | null,
+    locked_at: (data.locked_at ?? null) as string | null,
+  };
+}
+
+export async function getSpec(runId: string): Promise<SpecRow | null> {
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("equipment_specs")
+    .select("*")
+    .eq("run_id", runId)
+    .maybeSingle();
+  if (error) throw new Error(`getSpec: ${error.message}`);
+  return rowToSpec(data as Record<string, unknown> | null);
+}
+
+/**
+ * Upsert the discovered/extracted spec as a DRAFT. Refuses to overwrite a spec
+ * the SME has already locked — once locked, the spec is immutable through this path.
+ */
+export async function upsertDraftSpec(
+  runId: string,
+  payload: SpecPayload,
+): Promise<void> {
+  const existing = await getSpec(runId);
+  if (existing?.status === "locked") {
+    throw new Error(`upsertDraftSpec: spec for run ${runId} is locked and cannot be re-extracted.`);
+  }
+  const db = getServerClient();
+  const { error } = await db.from("equipment_specs").upsert(
+    {
+      run_id: runId,
+      spec: payload.spec,
+      source_refs: payload.source_refs,
+      field_status: payload.field_status ?? null,
+      disambiguation: payload.disambiguation,
+      brochure_url: payload.brochure_url,
+      status: "draft",
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "run_id" },
+  );
+  if (error) throw new Error(`upsertDraftSpec: ${error.message}`);
+}
+
+/** THE GATE: flip the spec to locked. After this, downstream generation is permitted. */
+export async function lockSpec(
+  runId: string,
+  spec: EquipmentSpec,
+  fieldStatus: SpecFieldStatusMap,
+  signer: Signer,
+): Promise<void> {
+  const db = getServerClient();
+  const { error } = await db
+    .from("equipment_specs")
+    .update({
+      spec,
+      field_status: fieldStatus,
+      status: "locked",
+      locked_by: `${signer.name} — ${signer.role}`,
+      locked_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    })
+    .eq("run_id", runId);
+  if (error) throw new Error(`lockSpec: ${error.message}`);
+}
+
+export interface AuditEntry {
+  actor: string;
+  action: string;
+  target?: string;
+  detail?: unknown;
+}
+
+/** Append-only audit trail (who / what / when). */
+export async function appendAudit(runId: string, entry: AuditEntry): Promise<void> {
+  const db = getServerClient();
+  const { error } = await db.from("audit_log").insert({
+    run_id: runId,
+    actor: entry.actor,
+    action: entry.action,
+    target: entry.target ?? null,
+    detail: entry.detail ?? null,
+  });
+  if (error) throw new Error(`appendAudit: ${error.message}`);
+}
+
+/**
+ * Pure gate decision (unit-testable without the DB): the spec must exist AND be
+ * locked, else generation is refused. This is the one place the rule lives.
+ */
+export function specLockGate(spec: SpecRow | null, runId: string): SpecRow {
+  if (!spec || spec.status !== "locked") {
+    throw new SpecNotLockedError(runId);
+  }
+  return spec;
+}
+
+/**
+ * Hard precondition for ALL document generation (golden rule #2). Every future
+ * generation endpoint (M4 /api/generate-document, RTM, VSR, …) must call this as
+ * its first line. Throws SpecNotLockedError unless the spec is locked.
+ */
+export async function assertSpecLocked(runId: string): Promise<SpecRow> {
+  return specLockGate(await getSpec(runId), runId);
+}
