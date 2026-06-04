@@ -1,0 +1,63 @@
+/*
+ * QualForge design tokens — the single source of truth for the "ink-and-paper"
+ * visual language (docs/qualforge-design-guidelines.md §3, §5, §8).
+ * Mapped to Tailwind utilities in tailwind.config.ts; do not improvise new hues.
+ */
+:root {
+  /* Surfaces (warm neutral) */
+  --bg-app: #f4f3ef; /* app background */
+  --surface: #ffffff; /* chrome cards, rails, panels */
+  --paper: #fbfaf7; /* document canvas */
+
+  /* Ink (text) */
+  --ink: #1c1b19; /* primary text, document body */
+  --ink-secondary: #565248; /* secondary text */
+  --ink-muted: #8c8779; /* labels, meta, placeholders */
+
+  /* Lines */
+  --hairline: #e6e3dc; /* default borders, dividers */
+  --line-strong: #d6d2c8; /* input borders, emphasis dividers */
+
+  /* Primary accent (deep slate blue) */
+  --primary: #2d4e78;
+  --primary-hover: #243f63;
+  --primary-tint: #edf1f7; /* active row / selected bg */
+  --primary-ring: rgba(45, 78, 120, 0.16); /* focus glow */
+
+  /* Status — always paired with an icon + label, never color alone */
+  --locked-fg: #5e5a50;
+  --locked-bg: #f0eee9; /* gray  + lock        */
+  --active-fg: #2d4e78;
+  --active-bg: #edf1f7; /* blue  + dot/active  */
+  --prog-fg: #8a5a12;
+  --prog-bg: #fbf1dd; /* amber + in progress */
+  --await-fg: #0e5f59;
+  --await-bg: #e6f2f0; /* teal  + pen / sign  */
+  --signed-fg: #246245;
+  --signed-bg: #e7f1ea; /* green + check       */
+  --return-fg: #8f2e24;
+  --return-bg: #f8e9e6; /* red   + return      */
+
+  /* Field tints (form-view editor) */
+  --field-editable-bg: #f5f7fb; /* editable input fill (faint primary tint) */
+  --field-editable-line: #c9d4e6; /* editable input border */
+
+  /* Radii (small and precise) */
+  --r-xs: 4px; /* document page */
+  --r-sm: 6px; /* inputs / buttons / badges */
+  --r-md: 8px; /* cards / panels */
+
+  /* Shadows (subtle) */
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 1px 3px rgba(0, 0, 0, 0.05);
+  --shadow-doc: 0 1px 3px rgba(0, 0, 0, 0.06), 0 10px 30px rgba(0, 0, 0, 0.04);
+  --shadow-modal: 0 12px 40px rgba(0, 0, 0, 0.18);
+
+  /* Motion */
+  --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Layout */
+  --content-max: 760px; /* document content column */
+  --rail-w: 300px;
+  --audit-w: 320px;
+  --topbar-h: 60px;
+}

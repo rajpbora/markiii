@@ -1,0 +1,100 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+  }
+
+  body {
+    background-color: var(--bg-app);
+    color: var(--ink);
+    font-family: var(--font-plex-sans), system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Default borders read as hairlines unless a component opts into something stronger. */
+  *,
+  ::before,
+  ::after {
+    border-color: var(--hairline);
+  }
+}
+
+@layer components {
+  /* ── UI type scale (IBM Plex Sans) ─────────────────────────────── */
+  .ui-title {
+    font-size: 24px;
+    line-height: 1.25;
+    font-weight: 600;
+  }
+  .ui-h2 {
+    font-size: 18px;
+    line-height: 1.3;
+    font-weight: 600;
+  }
+  .ui-h3 {
+    font-size: 15px;
+    line-height: 1.35;
+    font-weight: 600;
+  }
+  .ui-body {
+    font-size: 14px;
+    line-height: 1.55;
+    font-weight: 400;
+  }
+  .ui-label {
+    font-size: 12.5px;
+    line-height: 1.4;
+    font-weight: 500;
+  }
+  .ui-micro {
+    font-size: 11.5px;
+    line-height: 1.3;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  /* ── Document type scale (IBM Plex Serif) ──────────────────────── */
+  .doc-title {
+    font-family: var(--font-plex-serif), Georgia, serif;
+    font-size: 22px;
+    line-height: 1.3;
+    font-weight: 600;
+  }
+  .doc-h {
+    font-family: var(--font-plex-serif), Georgia, serif;
+    font-size: 16px;
+    line-height: 1.4;
+    font-weight: 600;
+  }
+  .doc-body {
+    font-family: var(--font-plex-serif), Georgia, serif;
+    font-size: 15px;
+    line-height: 1.65;
+    font-weight: 400;
+  }
+
+  /* ── Identifier / meta token (IBM Plex Mono) ───────────────────── */
+  .mono-id {
+    font-family: var(--font-plex-mono), ui-monospace, monospace;
+    font-size: 12px;
+    line-height: 1.3;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
