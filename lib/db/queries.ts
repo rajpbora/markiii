@@ -12,6 +12,7 @@ import type {
   DocumentContent,
 } from "../schemas/document";
 import type { FieldEditabilityMap } from "../schemas/fieldEditability";
+import type { ComplianceReview } from "../schemas/compliance";
 
 // Server-side persistence layer (golden rule: Supabase run-id is the source of
 // truth across wizard steps). Centralizes all DB access so routes stay thin and
@@ -375,6 +376,235 @@ export async function appendAudit(runId: string, entry: AuditEntry): Promise<voi
     detail: entry.detail ?? null,
   });
   if (error) throw new Error(`appendAudit: ${error.message}`);
+}
+
+// ── Compliance reviews (M7) ────────────────────────────────────────────────────────
+// The per-document required-items checklist + regulatory notes. One row per (run, doc);
+// re-running the review overwrites it (idempotent for the demo).
+
+export interface ComplianceReviewRow {
+  docId: GeneratedDocId;
+  review: ComplianceReview;
+  source: "live" | "fixture" | null;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+}
+
+interface UpsertComplianceReviewInput {
+  docId: GeneratedDocId;
+  review: ComplianceReview;
+  source: "live" | "fixture";
+  reviewedBy: string;
+}
+
+export async function upsertComplianceReview(
+  runId: string,
+  input: UpsertComplianceReviewInput,
+): Promise<void> {
+  const db = getServerClient();
+  const { error } = await db.from("compliance_reviews").upsert(
+    {
+      run_id: runId,
+      doc_id: input.docId,
+      review: input.review,
+      present: input.review.summary.present,
+      missing: input.review.summary.missing,
+      needs_review: input.review.summary.needs_sme_review,
+      source: input.source,
+      reviewed_by: input.reviewedBy,
+      reviewed_at: new Date().toISOString(),
+    },
+    { onConflict: "run_id,doc_id" },
+  );
+  if (error) throw new Error(`upsertComplianceReview: ${error.message}`);
+}
+
+function rowToComplianceReview(
+  data: Record<string, unknown> | null,
+): ComplianceReviewRow | null {
+  if (!data) return null;
+  return {
+    docId: data.doc_id as GeneratedDocId,
+    review: data.review as ComplianceReview,
+    source: (data.source ?? null) as "live" | "fixture" | null,
+    reviewedBy: (data.reviewed_by ?? null) as string | null,
+    reviewedAt: (data.reviewed_at ?? null) as string | null,
+  };
+}
+
+export async function getComplianceReview(
+  runId: string,
+  docId: GeneratedDocId,
+): Promise<ComplianceReviewRow | null> {
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("compliance_reviews")
+    .select("*")
+    .eq("run_id", runId)
+    .eq("doc_id", docId)
+    .maybeSingle();
+  if (error) throw new Error(`getComplianceReview: ${error.message}`);
+  return rowToComplianceReview(data as Record<string, unknown> | null);
+}
+
+export async function getComplianceReviews(runId: string): Promise<ComplianceReviewRow[]> {
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("compliance_reviews")
+    .select("*")
+    .eq("run_id", runId);
+  if (error) throw new Error(`getComplianceReviews: ${error.message}`);
+  return ((data ?? []) as Record<string, unknown>[])
+    .map(rowToComplianceReview)
+    .filter((r): r is ComplianceReviewRow => r !== null);
+}
+
+// ── Signature ledger (M7) ──────────────────────────────────────────────────────────
+// Append-only, independent of runs.workflow_state — the immutable Part-11 record of who
+// signed what, when, against which content hash.
+
+export interface SignatureRow {
+  id: string;
+  docId: string;
+  signerName: string;
+  signerRole: string;
+  contentHash: string | null;
+  activated: string[];
+  signedAt: string;
+}
+
+interface InsertSignatureInput {
+  docId: string;
+  signerName: string;
+  signerRole: string;
+  contentHash: string | null;
+  activated: string[];
+}
+
+export async function insertSignature(
+  runId: string,
+  input: InsertSignatureInput,
+): Promise<void> {
+  const db = getServerClient();
+  const { error } = await db.from("signatures").insert({
+    run_id: runId,
+    doc_id: input.docId,
+    signer_name: input.signerName,
+    signer_role: input.signerRole,
+    content_hash: input.contentHash,
+    activated: input.activated,
+  });
+  if (error) throw new Error(`insertSignature: ${error.message}`);
+}
+
+export async function getSignatures(runId: string): Promise<SignatureRow[]> {
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("signatures")
+    .select("*")
+    .eq("run_id", runId)
+    .order("signed_at", { ascending: true });
+  if (error) throw new Error(`getSignatures: ${error.message}`);
+  return ((data ?? []) as Record<string, unknown>[]).map((d) => ({
+    id: d.id as string,
+    docId: d.doc_id as string,
+    signerName: d.signer_name as string,
+    signerRole: d.signer_role as string,
+    contentHash: (d.content_hash ?? null) as string | null,
+    activated: (d.activated ?? []) as string[],
+    signedAt: d.signed_at as string,
+  }));
+}
+
+// ── Emitted-ID index (M7) ──────────────────────────────────────────────────────────
+// A queryable index of the stable IDs each document emits (URS-001, OQ-014, RTM-001…).
+// Replaced per document on each generation (a doc owns exactly its own ids).
+
+export interface EmittedId {
+  emittedId: string;
+  kind: string;
+}
+
+export async function replaceEmittedIds(
+  runId: string,
+  docId: GeneratedDocId,
+  ids: EmittedId[],
+): Promise<void> {
+  const db = getServerClient();
+  const del = await db
+    .from("emitted_ids")
+    .delete()
+    .eq("run_id", runId)
+    .eq("doc_id", docId);
+  if (del.error) throw new Error(`replaceEmittedIds(delete): ${del.error.message}`);
+  if (ids.length === 0) return;
+  const { error } = await db.from("emitted_ids").insert(
+    ids.map((i) => ({ run_id: runId, doc_id: docId, emitted_id: i.emittedId, kind: i.kind })),
+  );
+  if (error) throw new Error(`replaceEmittedIds(insert): ${error.message}`);
+}
+
+export async function getEmittedIds(
+  runId: string,
+): Promise<{ docId: string; emittedId: string; kind: string | null }[]> {
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("emitted_ids")
+    .select("doc_id, emitted_id, kind")
+    .eq("run_id", runId);
+  if (error) throw new Error(`getEmittedIds: ${error.message}`);
+  return ((data ?? []) as Record<string, unknown>[]).map((d) => ({
+    docId: d.doc_id as string,
+    emittedId: d.emitted_id as string,
+    kind: (d.kind ?? null) as string | null,
+  }));
+}
+
+// ── Traceability links (M7) ────────────────────────────────────────────────────────
+// The RTM exploded into normalized rows — one per (urs_id × verifying test case) — so
+// "which tests verify URS-005?" is a query, not a JSON parse. Replaced wholesale when the
+// RTM is (re)derived.
+
+export interface TraceabilityLink {
+  ursId: string;
+  phase: "iq" | "oq" | "pq";
+  testId: string;
+  status: string;
+}
+
+export async function replaceTraceabilityLinks(
+  runId: string,
+  links: TraceabilityLink[],
+): Promise<void> {
+  const db = getServerClient();
+  const del = await db.from("traceability_links").delete().eq("run_id", runId);
+  if (del.error) throw new Error(`replaceTraceabilityLinks(delete): ${del.error.message}`);
+  if (links.length === 0) return;
+  const { error } = await db.from("traceability_links").insert(
+    links.map((l) => ({
+      run_id: runId,
+      urs_id: l.ursId,
+      phase: l.phase,
+      test_id: l.testId,
+      status: l.status,
+    })),
+  );
+  if (error) throw new Error(`replaceTraceabilityLinks(insert): ${error.message}`);
+}
+
+export async function getTraceabilityLinks(runId: string): Promise<TraceabilityLink[]> {
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("traceability_links")
+    .select("urs_id, phase, test_id, status")
+    .eq("run_id", runId);
+  if (error) throw new Error(`getTraceabilityLinks: ${error.message}`);
+  return ((data ?? []) as Record<string, unknown>[]).map((d) => ({
+    ursId: d.urs_id as string,
+    phase: d.phase as "iq" | "oq" | "pq",
+    testId: d.test_id as string,
+    status: (d.status ?? "") as string,
+  }));
 }
 
 /**

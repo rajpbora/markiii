@@ -15,6 +15,8 @@ import { SignatureBlock } from "./SignatureBlock";
 import { RtmView } from "./RtmView";
 import { VsrView } from "./VsrView";
 import { Citation } from "./Citation";
+import { CompliancePanel } from "./CompliancePanel";
+import type { ComplianceReview } from "@/lib/schemas/compliance";
 
 // The form-view editor (CLAUDE.md golden rule #11, design-guidelines §7.3 / §5). Renders
 // the active document AS the document on --paper, with each field's affordance driven by
@@ -45,6 +47,10 @@ export interface FormViewEditorProps {
   onEditCommit: (path: string, label: string) => void;
   onSign: () => void;
   signing: boolean;
+  review: ComplianceReview | null;
+  reviewLoading: boolean;
+  reviewError: string | null;
+  onRunReview: () => void;
 }
 
 export function FormViewEditor(props: FormViewEditorProps) {
@@ -59,6 +65,10 @@ export function FormViewEditor(props: FormViewEditorProps) {
     signature,
     signing,
     onSign,
+    review,
+    reviewLoading,
+    reviewError,
+    onRunReview,
   } = props;
 
   const classOf = (path: string): FieldClass | undefined =>
@@ -99,6 +109,13 @@ export function FormViewEditor(props: FormViewEditorProps) {
         {content.kind === "rtm" && <RtmView doc={content} />}
         {content.kind === "vsr" && <VsrView doc={content} />}
       </div>
+
+      <CompliancePanel
+        review={review}
+        loading={reviewLoading}
+        error={reviewError}
+        onRun={onRunReview}
+      />
 
       <SignatureBlock
         role={role}

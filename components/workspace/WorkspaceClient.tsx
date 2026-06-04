@@ -12,6 +12,7 @@ import { FormViewEditor } from "@/components/document/FormViewEditor";
 import { SignatureModal } from "@/components/document/SignatureModal";
 import { AuditFeed, type AuditItem } from "@/components/activity/AuditFeed";
 import { roleFor, DEFAULT_SIGNER_NAME } from "@/lib/workflow/signing";
+import type { ComplianceReview } from "@/lib/schemas/compliance";
 
 // The M6 workspace — the demo centerpiece. Three panes (rail · form-view canvas · audit
 // feed) over a single client orchestrator that:
@@ -88,6 +89,9 @@ export function WorkspaceClient({
   const [unlockingId, setUnlockingId] = useState<string | null>(null);
   const [signing, setSigning] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [reviews, setReviews] = useState<Record<string, ComplianceReview>>({});
+  const [reviewLoading, setReviewLoading] = useState<string | null>(null);
+  const [reviewError, setReviewError] = useState<Record<string, string>>({});
   const editedDocs = useRef<Set<string>>(new Set());
   const started = useRef(false);
 
@@ -165,6 +169,40 @@ export function WorkspaceClient({
       if (res.ok && data.state) setWorkflow(data.state);
     } catch {
       /* edits never gate progress — a logging failure is non-fatal for the demo */
+    }
+  }
+
+  async function runReview() {
+    const docId = selected;
+    if (reviews[docId] || reviewLoading) return;
+    setReviewLoading(docId);
+    setReviewError((prev) => ({ ...prev, [docId]: "" }));
+    try {
+      const res = await fetch("/api/review-compliance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ runId, docId }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Review failed");
+      const review = data.review as ComplianceReview;
+      setReviews((prev) => ({ ...prev, [docId]: review }));
+      setAudit((prev) => [
+        {
+          id: rid(),
+          actor: "agent",
+          action: "review_compliance",
+          target: docId,
+          detail: { summary: review.summary },
+          ts: new Date().toISOString(),
+          fresh: true,
+        },
+        ...prev,
+      ]);
+    } catch (e) {
+      setReviewError((prev) => ({ ...prev, [docId]: (e as Error).message }));
+    } finally {
+      setReviewLoading(null);
     }
   }
 
@@ -288,6 +326,10 @@ export function WorkspaceClient({
                 onEditCommit={onEditCommit}
                 onSign={() => setModalDocId(selected)}
                 signing={signing}
+                review={reviews[selected] ?? null}
+                reviewLoading={reviewLoading === selected}
+                reviewError={reviewError[selected] || null}
+                onRunReview={runReview}
               />
             )}
           </div>

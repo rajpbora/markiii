@@ -5,6 +5,7 @@ import {
   Pencil,
   FileText,
   Lock,
+  ShieldCheck,
   History,
   type LucideIcon,
 } from "lucide-react";
@@ -97,6 +98,27 @@ function render(item: AuditItem): Rendered {
         body: (
           <>
             <b>{who}</b> locked the equipment spec
+          </>
+        ),
+      };
+    case "review_compliance":
+      return {
+        Icon: ShieldCheck,
+        tone: "edit",
+        body: (
+          <>
+            <b>Agent</b> reviewed <b>{target}</b> for compliance
+          </>
+        ),
+      };
+    case "export_document":
+    case "export_binder":
+      return {
+        Icon: FileText,
+        tone: "gen",
+        body: (
+          <>
+            <b>{who}</b> exported {item.action === "export_binder" ? "the binder" : <b>{target}</b>}
           </>
         ),
       };
