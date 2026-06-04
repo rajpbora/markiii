@@ -41,7 +41,7 @@ export function VsrView({ doc }: { doc: VsrDocument }) {
       <section>
         <h3 className="ui-h3 text-ink">Approval</h3>
         <div className="mt-2 rounded-sm border border-await-fg/20 bg-await-bg/40 p-3">
-          <div className="ui-micro text-await-fg">Signature (M6)</div>
+          <div className="ui-micro text-await-fg">Signatories</div>
           <div className="mt-2 flex flex-col gap-2">
             {doc.approval.map((a, i) => (
               <div

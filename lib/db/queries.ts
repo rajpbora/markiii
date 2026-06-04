@@ -67,6 +67,19 @@ export async function createRun(input: CreateRunInput): Promise<string> {
   return (data as { id: string }).id;
 }
 
+/** Persist the workflow state machine after a sign / return / status transition (M6). */
+export async function updateWorkflowState(
+  runId: string,
+  state: WorkflowState,
+): Promise<void> {
+  const db = getServerClient();
+  const { error } = await db
+    .from("runs")
+    .update({ workflow_state: state })
+    .eq("id", runId);
+  if (error) throw new Error(`updateWorkflowState: ${error.message}`);
+}
+
 export async function getRun(runId: string): Promise<RunRow | null> {
   const db = getServerClient();
   const { data, error } = await db
@@ -321,6 +334,34 @@ export interface AuditEntry {
   action: string;
   target?: string;
   detail?: unknown;
+}
+
+export interface AuditLogRow {
+  id: string;
+  actor: string | null;
+  action: string;
+  target: string | null;
+  detail: unknown;
+  createdAt: string;
+}
+
+/** Read the append-only audit trail, newest first (M6 activity feed seed). */
+export async function getAuditLog(runId: string): Promise<AuditLogRow[]> {
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("audit_log")
+    .select("id, actor, action, target, detail, created_at")
+    .eq("run_id", runId)
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(`getAuditLog: ${error.message}`);
+  return ((data ?? []) as Record<string, unknown>[]).map((d) => ({
+    id: d.id as string,
+    actor: (d.actor ?? null) as string | null,
+    action: d.action as string,
+    target: (d.target ?? null) as string | null,
+    detail: d.detail ?? null,
+    createdAt: d.created_at as string,
+  }));
 }
 
 /** Append-only audit trail (who / what / when). */

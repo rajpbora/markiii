@@ -1,0 +1,92 @@
+"use client";
+
+import { PenLine, CircleCheckBig } from "lucide-react";
+import type { SignatureRecord } from "@/lib/workflow/stateMachine";
+import { cn } from "@/lib/utils";
+
+// The in-document Approve & Sign block (design-guidelines §7.4). Awaiting: teal outline +
+// pen, "Sign here". Signed: green outline + check, shows signer · role · timestamp
+// (mono). This is the per-document signature GATE — signing it advances the workflow.
+
+function formatTs(iso: string): string {
+  try {
+    const d = new Date(iso);
+    return d.toLocaleString([], {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return iso;
+  }
+}
+
+export function SignatureBlock({
+  role,
+  signature,
+  onSign,
+  signing,
+}: {
+  role: string;
+  signature: SignatureRecord | null;
+  onSign?: () => void;
+  signing?: boolean;
+}) {
+  const signed = Boolean(signature);
+
+  return (
+    <div
+      className={cn(
+        "qf-sign mt-8 flex items-center gap-4 rounded-md border-[1.5px] bg-surface p-4",
+        signed ? "border-signed-fg" : "border-await-fg",
+      )}
+    >
+      <span
+        className={cn(
+          "grid size-9 shrink-0 place-items-center rounded-md",
+          signed ? "bg-signed-bg text-signed-fg" : "bg-await-bg text-await-fg",
+        )}
+        aria-hidden
+      >
+        {signed ? (
+          <CircleCheckBig className="size-[18px]" strokeWidth={1.75} />
+        ) : (
+          <PenLine className="size-[18px]" strokeWidth={1.75} />
+        )}
+      </span>
+
+      <div className="min-w-0 flex-1">
+        <div className="mono-id text-ink-muted">
+          {signed ? "Approved" : "Pending approval"} · {role}
+        </div>
+        {signed && signature ? (
+          <>
+            <div className="mt-0.5 text-[13.5px] text-ink">
+              <span className="font-semibold">{signature.signer.name}</span> — signed
+            </div>
+            <div className="mono-id mt-0.5 text-ink-muted">
+              {formatTs(signature.signedAt)}
+            </div>
+          </>
+        ) : (
+          <div className="mt-0.5 text-[13.5px] text-ink-secondary">
+            Awaiting signature to advance the workflow
+          </div>
+        )}
+      </div>
+
+      {!signed && (
+        <button
+          type="button"
+          onClick={onSign}
+          disabled={signing}
+          className="inline-flex h-[38px] shrink-0 items-center gap-2 rounded-sm bg-primary px-4 text-[14px] font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-primary/30 disabled:opacity-40"
+        >
+          <PenLine className="size-4" strokeWidth={2} aria-hidden />
+          Approve &amp; Sign
+        </button>
+      )}
+    </div>
+  );
+}

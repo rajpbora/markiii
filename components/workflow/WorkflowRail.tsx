@@ -1,6 +1,13 @@
+"use client";
+
 import type { RoutedDocument } from "@/lib/agents/router";
 import type { WorkflowState } from "@/lib/workflow/stateMachine";
 import { StepItem } from "./StepItem";
+
+// The workflow rail (design-guidelines §5 / §7.2). All six Core-6 steps are always
+// visible with live status; deferred DQ/CSV render greyed below. Selecting an actionable
+// step opens it in the canvas. `unlockingId` drives the sign→unlock motion on the step
+// that just activated.
 
 // The most proximate prerequisite, shown as "unlocks after …" on Locked steps.
 function prereqLabel(doc: RoutedDocument): string | undefined {
@@ -11,9 +18,15 @@ function prereqLabel(doc: RoutedDocument): string | undefined {
 export function WorkflowRail({
   documents,
   state,
+  selected,
+  unlockingId,
+  onSelect,
 }: {
   documents: RoutedDocument[];
   state: WorkflowState;
+  selected?: string;
+  unlockingId?: string | null;
+  onSelect?: (id: string) => void;
 }) {
   const core = documents.filter((d) => !d.isDeferred);
   const deferred = documents.filter((d) => d.isDeferred);
@@ -29,6 +42,9 @@ export function WorkflowRail({
             doc={doc}
             state={state.docs[doc.id]}
             unlockAfter={prereqLabel(doc)}
+            selected={selected === doc.id}
+            unlocking={unlockingId === doc.id}
+            onSelect={onSelect}
           />
         ))}
       </div>

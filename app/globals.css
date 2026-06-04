@@ -89,6 +89,74 @@
   }
 }
 
+/* ── Sign → unlock motion (design-guidelines §8 — the one place we spend delight) ── */
+@keyframes qf-pulse {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.018);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes qf-bar-grow {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@keyframes qf-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes qf-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes qf-modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.qf-unlock {
+  animation: qf-pulse 0.42s var(--ease-settle);
+}
+.qf-unlock-bar {
+  transform-origin: center;
+  animation: qf-bar-grow 0.26s var(--ease-settle);
+}
+.qf-fade-in {
+  animation: qf-fade-in 0.25s var(--ease-settle);
+}
+.qf-slide-in {
+  animation: qf-slide-in 0.25s var(--ease-settle);
+}
+.qf-modal-in {
+  animation: qf-modal-in 0.18s var(--ease-settle);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
