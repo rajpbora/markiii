@@ -1,0 +1,33 @@
+{
+  "docId": "iq",
+  "content": {
+    "doc_id": "iq",
+    "title": "Installation Qualification Protocol — Sejong GRC-18 Rotary Tablet Press",
+    "objective": "To verify and document that the Sejong GRC-18 rotary tablet press is received, installed and connected in accordance with the manufacturer's specifications, approved drawings and the URS, and that all supporting documentation, components, utilities, calibration and safety features are present and correct prior to operational qualification.",
+    "scope": "This IQ covers documentation and certificates, component and installation verification, utility connections, instrument calibration status, installed software/firmware, and safety features for the GRC-18 at its installed location.",
+    "prerequisites": "URS approved. Equipment delivered and uncrated; site utilities available.",
+    "references": [
+      "URS — Sejong GRC-18 Rotary Tablet Press",
+      "Purchase order and supplier documentation",
+      "EU GMP Annex 15; GAMP 5 (2nd Ed); 21 CFR 211.63"
+    ],
+    "system_identification": {
+      "manufacturer": "Sejong Pharmatech Co., Ltd.",
+      "model": "GRC-18",
+      "serial": "[GAP: serial number]",
+      "asset_tag": "[GAP: asset tag]"
+    },
+    "test_cases": [
+      { "id": "IQ-001", "test_step": "Verify operation & maintenance manuals are present.", "method": "Visually confirm manuals supplied and listed on the documentation index.", "acceptance_criteria": "O&M manuals present and current.", "expected_result": "Manuals present.", "source": "<source: EU GMP Annex 15>", "urs_trace": ["URS-015"] },
+      { "id": "IQ-002", "test_step": "Verify calibration certificates for installed instruments.", "method": "Review supplied calibration certificates against the instrument list.", "acceptance_criteria": "Valid, in-date calibration certificates for all GxP instruments.", "expected_result": "Certificates present and in date.", "source": "<source: EU GMP Annex 15>", "urs_trace": ["URS-015"] },
+      { "id": "IQ-003", "test_step": "Verify material certificates for product-contact parts.", "method": "Review material/316L certificates for product-contact components.", "acceptance_criteria": "Documented product-contact material confirmed by certificate.", "expected_result": "Material certificate confirms product-contact specification.", "source": "[GAP: product_contact_material]", "urs_trace": ["URS-011"] },
+      { "id": "IQ-004", "test_step": "Verify turret station count and tooling type.", "method": "Inspect the turret; count stations and confirm tooling format.", "acceptance_criteria": "18 stations; D / Euro-D tooling installed.", "expected_result": "18 stations, D / Euro-D tooling.", "source": "<source: brochure p.2>", "urs_trace": ["URS-002"] },
+      { "id": "IQ-005", "test_step": "Verify automatic weight control sensor is installed.", "method": "Inspect for the AWC sensor/module and confirm against the order.", "acceptance_criteria": "AWC installed and connected.", "expected_result": "AWC present.", "source": "<source: brochure p.3>", "urs_trace": ["URS-007"] },
+      { "id": "IQ-006", "test_step": "Verify dust extraction ports on the compression zone.", "method": "Inspect compression-zone dust extraction and ducting.", "acceptance_criteria": "Forced-air dust extraction present and ducted to site exhaust.", "expected_result": "Dust extraction installed.", "source": "[GAP: site_exhaust_hvac]", "urs_trace": ["URS-010"] },
+      { "id": "IQ-007", "test_step": "Verify electrical supply connection.", "method": "Confirm the connected supply against the equipment rating.", "acceptance_criteria": "Connected to 3-phase 380–415 V, 50/60 Hz per rating plate.", "expected_result": "Supply matches rating.", "source": "[GAP: site_electrical_supply]", "urs_trace": ["URS-012"] },
+      { "id": "IQ-008", "test_step": "Verify compressed air connection.", "method": "Confirm compressed air supply connection and quality.", "acceptance_criteria": "Compressed air connected and meets equipment requirement.", "expected_result": "Air connected.", "source": "[GAP: site_compressed_air]", "urs_trace": ["URS-013"] },
+      { "id": "IQ-009", "test_step": "Record installed PLC/HMI software/firmware version.", "method": "Read and record the software/firmware version from the HMI.", "acceptance_criteria": "Version recorded and matches approved configuration.", "expected_result": "Version recorded.", "source": "<source: brochure p.3>", "urs_trace": ["URS-006"] },
+      { "id": "IQ-010", "test_step": "Verify safety features are installed.", "method": "Inspect interlocked guards, emergency stop and motor overload protection.", "acceptance_criteria": "Guards, E-stop and overload protection installed.", "expected_result": "Safety features present.", "source": "<source: 21 CFR 211.63>", "urs_trace": ["URS-009"] }
+    ]
+  }
+}

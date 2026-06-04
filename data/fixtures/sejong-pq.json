@@ -1,0 +1,33 @@
+{
+  "docId": "pq",
+  "content": {
+    "doc_id": "pq",
+    "title": "Performance Qualification Protocol — Sejong GRC-18 Rotary Tablet Press",
+    "objective": "To verify and document that the Sejong GRC-18 rotary tablet press consistently produces tablets meeting the product specification under routine production conditions, using the defined product/recipe across the qualified speed range.",
+    "scope": "This PQ covers production runs at minimum, target and maximum speed and/or three consecutive batches using the defined test material, with sampling and testing for tablet weight & RSD, hardness, thickness, friability, disintegration and content uniformity against the product specification / USP.",
+    "prerequisites": "OQ complete and approved.",
+    "references": [
+      "URS — Sejong GRC-18 Rotary Tablet Press",
+      "Approved OQ protocol (executed)",
+      "Product specification / USP monographs; EU GMP Annex 15"
+    ],
+    "system_identification": {
+      "manufacturer": "Sejong Pharmatech Co., Ltd.",
+      "model": "GRC-18",
+      "serial": "[GAP: serial number]",
+      "asset_tag": "[GAP: asset tag]"
+    },
+    "test_cases": [
+      { "id": "PQ-001", "test_step": "Confirm test material and recipe.", "method": "Verify the test material and recipe/formulation reference against the PQ plan.", "acceptance_criteria": "Approved test material and recipe in use.", "expected_result": "Material/recipe confirmed.", "source": "[GAP: pq_recipe_ref]", "urs_trace": ["URS-008"] },
+      { "id": "PQ-002", "test_step": "Production run at minimum speed.", "method": "Run a batch at minimum qualified turret speed per recipe; collect samples per the sampling plan.", "acceptance_criteria": "Run completes; samples collected per plan.", "expected_result": "Batch completed.", "source": "[GAP: pq_run_speeds]", "urs_trace": ["URS-004", "URS-008"] },
+      { "id": "PQ-003", "test_step": "Production run at target speed.", "method": "Run a batch at target turret speed per recipe; collect samples.", "acceptance_criteria": "Run completes; samples collected per plan.", "expected_result": "Batch completed.", "source": "[GAP: pq_run_speeds]", "urs_trace": ["URS-004", "URS-008"] },
+      { "id": "PQ-004", "test_step": "Production run at maximum speed.", "method": "Run a batch at maximum qualified turret speed per recipe; collect samples.", "acceptance_criteria": "Run completes; samples collected per plan.", "expected_result": "Batch completed.", "source": "[GAP: pq_run_speeds]", "urs_trace": ["URS-004", "URS-008"] },
+      { "id": "PQ-005", "test_step": "Tablet weight and RSD.", "method": "Weigh sampled tablets; calculate mean and RSD.", "acceptance_criteria": "Mean weight and RSD within product specification.", "expected_result": "Within spec.", "source": "[GAP: ac_tablet_weight]", "urs_trace": ["URS-007", "URS-008"] },
+      { "id": "PQ-006", "test_step": "Hardness.", "method": "Test sampled tablets on a calibrated hardness tester.", "acceptance_criteria": "Hardness within product specification.", "expected_result": "Within spec.", "source": "[GAP: ac_hardness]", "urs_trace": ["URS-008"] },
+      { "id": "PQ-007", "test_step": "Thickness.", "method": "Measure tablet thickness with a calibrated gauge.", "acceptance_criteria": "Thickness within product specification.", "expected_result": "Within spec.", "source": "[GAP: ac_thickness]", "urs_trace": ["URS-008"] },
+      { "id": "PQ-008", "test_step": "Friability.", "method": "Perform friability test per USP <1216>.", "acceptance_criteria": "Friability within product specification (e.g. ≤ 1.0%).", "expected_result": "Within spec.", "source": "[GAP: ac_friability]", "urs_trace": ["URS-008"] },
+      { "id": "PQ-009", "test_step": "Disintegration.", "method": "Perform disintegration test per USP <701>.", "acceptance_criteria": "Disintegration time within product specification.", "expected_result": "Within spec.", "source": "[GAP: ac_disintegration]", "urs_trace": ["URS-008"] },
+      { "id": "PQ-010", "test_step": "Content uniformity.", "method": "Test content uniformity per USP <905> on sampled tablets.", "acceptance_criteria": "Content uniformity meets the product specification.", "expected_result": "Within spec.", "source": "[GAP: ac_content_uniformity]", "urs_trace": ["URS-008"] }
+    ]
+  }
+}

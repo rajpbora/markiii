@@ -7,6 +7,11 @@ import type {
   EquipmentSpec,
 } from "../schemas/equipmentSpec";
 import type { Signer } from "../workflow/stateMachine";
+import type {
+  GeneratedDocId,
+  DocumentContent,
+} from "../schemas/document";
+import type { FieldEditabilityMap } from "../schemas/fieldEditability";
 
 // Server-side persistence layer (golden rule: Supabase run-id is the source of
 // truth across wizard steps). Centralizes all DB access so routes stay thin and
@@ -199,6 +204,116 @@ export async function upsertGaps(runId: string, input: UpsertGapsInput): Promise
     { onConflict: "run_id" },
   );
   if (error) throw new Error(`upsertGaps: ${error.message}`);
+}
+
+// ── Generated documents (M4) ─────────────────────────────────────────────────────
+// URS → IQ → OQ → PQ, one row per (run, doc). Generation order is enforced by the DAG:
+// a document may only be generated once its prerequisites are generated (golden rule #5).
+
+export interface DocumentRow {
+  docId: GeneratedDocId;
+  template: string | null;
+  content: DocumentContent;
+  fieldEditability: FieldEditabilityMap;
+  source: "live" | "fixture" | null;
+  generatedBy: string | null;
+  generatedAt: string | null;
+}
+
+/** Thrown when a document is generated before its DAG prerequisites exist. */
+export class PrereqNotGeneratedError extends Error {
+  constructor(docId: string, missing: string[]) {
+    super(
+      `Cannot generate "${docId}": prerequisite document(s) not yet generated — ${missing.join(", ")}. Generate them first (dependency order is enforced).`,
+    );
+    this.name = "PrereqNotGeneratedError";
+  }
+}
+
+function rowToDocument(data: Record<string, unknown> | null): DocumentRow | null {
+  if (!data) return null;
+  return {
+    docId: data.doc_id as GeneratedDocId,
+    template: (data.template ?? null) as string | null,
+    content: data.content as DocumentContent,
+    fieldEditability: (data.field_editability ?? []) as FieldEditabilityMap,
+    source: (data.source ?? null) as "live" | "fixture" | null,
+    generatedBy: (data.generated_by ?? null) as string | null,
+    generatedAt: (data.generated_at ?? null) as string | null,
+  };
+}
+
+export async function getDocument(
+  runId: string,
+  docId: GeneratedDocId,
+): Promise<DocumentRow | null> {
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("generated_documents")
+    .select("*")
+    .eq("run_id", runId)
+    .eq("doc_id", docId)
+    .maybeSingle();
+  if (error) throw new Error(`getDocument: ${error.message}`);
+  return rowToDocument(data as Record<string, unknown> | null);
+}
+
+export async function getDocuments(runId: string): Promise<DocumentRow[]> {
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("generated_documents")
+    .select("*")
+    .eq("run_id", runId);
+  if (error) throw new Error(`getDocuments: ${error.message}`);
+  return ((data ?? []) as Record<string, unknown>[])
+    .map(rowToDocument)
+    .filter((d): d is DocumentRow => d !== null);
+}
+
+interface UpsertDocumentInput {
+  docId: GeneratedDocId;
+  template: string;
+  content: DocumentContent;
+  fieldEditability: FieldEditabilityMap;
+  source: "live" | "fixture";
+  generatedBy: string;
+}
+
+export async function upsertDocument(
+  runId: string,
+  input: UpsertDocumentInput,
+): Promise<void> {
+  const db = getServerClient();
+  const { error } = await db.from("generated_documents").upsert(
+    {
+      run_id: runId,
+      doc_id: input.docId,
+      template: input.template,
+      content: input.content,
+      field_editability: input.fieldEditability,
+      source: input.source,
+      generated_by: input.generatedBy,
+      generated_at: new Date().toISOString(),
+    },
+    { onConflict: "run_id,doc_id" },
+  );
+  if (error) throw new Error(`upsertDocument: ${error.message}`);
+}
+
+/**
+ * Enforce the dependency DAG at generation time: every prerequisite document must
+ * already exist. `prereqDocIds` is computed by the caller from the DAG (the rulebook
+ * is the single source of truth for order — golden rule #1). Throws otherwise.
+ */
+export async function assertPrereqsGenerated(
+  runId: string,
+  docId: GeneratedDocId,
+  prereqDocIds: GeneratedDocId[],
+): Promise<void> {
+  if (prereqDocIds.length === 0) return;
+  const existing = new Set((await getDocuments(runId)).map((d) => d.docId));
+  const missing = prereqDocIds.filter((p) => !existing.has(p));
+  if (missing.length > 0) throw new PrereqNotGeneratedError(docId, missing);
 }
 
 export interface AuditEntry {

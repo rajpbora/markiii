@@ -1,0 +1,27 @@
+{
+  "docId": "urs",
+  "content": {
+    "kind": "urs",
+    "title": "User Requirement Specification — Sejong GRC-18 Rotary Tablet Press",
+    "purpose": "This URS defines the user requirements for the qualification of a Sejong Pharmatech GRC-18 rotary tablet press received for solid oral dosage manufacturing. It establishes the operational, functional, performance, safety, materials, utility, regulatory and acceptance requirements that downstream qualification (IQ/OQ/PQ) must verify, per GAMP 5 (2nd Ed) and EU GMP Annex 15.",
+    "system_description": "The GRC-18 is an 18-station rotary tablet press with D / Euro-D tooling, pre- and main-compression stations, a PLC/colour-touchscreen HMI with recipe storage and batch reporting, centralized automatic lubrication, interlocked transparent guards and forced-air dust extraction on the compression zone. Maximum main compression force is 80 kN.",
+    "requirements": [
+      { "id": "URS-001", "text": "The press shall produce compressed tablets in a single rotary operation suitable for cGMP solid-oral-dose manufacturing.", "category": "Operational", "criticality": "Critical", "source": "<source: brochure p.1>" },
+      { "id": "URS-002", "text": "The press shall operate with 18 compression stations using D / Euro-D tooling.", "category": "Functional", "criticality": "Critical", "source": "<source: brochure p.2>" },
+      { "id": "URS-003", "text": "The press shall deliver a main compression force adjustable up to 80 kN and pre-compression up to 10 kN.", "category": "Functional", "criticality": "Critical", "source": "<source: brochure p.2>" },
+      { "id": "URS-004", "text": "The turret speed shall be adjustable across the manufacturer's documented range to support a maximum output of approximately 95,400 tablets/hour.", "category": "Functional", "criticality": "Critical", "source": "<source: brochure p.2>" },
+      { "id": "URS-005", "text": "The press shall accommodate tablets up to 25 mm diameter, 8.5 mm thickness and 18 mm fill depth.", "category": "Functional", "criticality": "Non-critical", "source": "<source: brochure p.2>" },
+      { "id": "URS-006", "text": "The control system shall provide a PLC with colour touchscreen HMI, recipe storage and batch reporting, with access control per 21 CFR Part 11.", "category": "Functional", "criticality": "Critical", "source": "<source: brochure p.3>" },
+      { "id": "URS-007", "text": "Automatic weight control shall be provided to monitor and maintain tablet weight within set limits and reject out-of-specification tablets.", "category": "Performance", "criticality": "Critical", "source": "<source: brochure p.3>" },
+      { "id": "URS-008", "text": "The equipment shall produce tablets meeting the product specification for weight, hardness, thickness, friability, disintegration and content uniformity under production conditions.", "category": "Performance", "criticality": "Critical", "source": "[GAP: ac_tablet_weight]" },
+      { "id": "URS-009", "text": "The press shall be fitted with interlocked transparent guards, an emergency stop and motor overload protection per 21 CFR 211.63.", "category": "Safety & EHS", "criticality": "Critical", "source": "<source: 21 CFR 211.63>" },
+      { "id": "URS-010", "text": "Forced-air dust extraction shall be provided on the compression zone and tied into the site exhaust/HVAC system.", "category": "Safety & EHS", "criticality": "Non-critical", "source": "<source: brochure p.3>" },
+      { "id": "URS-011", "text": "All product-contact surfaces shall be of a documented, corrosion-resistant material suitable for pharmaceutical use (e.g. 316L stainless steel), confirmed by material certificates.", "category": "Materials of Construction", "criticality": "Critical", "source": "[GAP: product_contact_material]" },
+      { "id": "URS-012", "text": "The equipment shall operate from the site electrical supply and shall be confirmed compatible with its 3-phase 380–415 V, 50/60 Hz rating.", "category": "Utilities & Environment", "criticality": "Non-critical", "source": "<source: brochure p.4>" },
+      { "id": "URS-013", "text": "Compressed air supply shall meet the equipment requirement and site quality standard.", "category": "Utilities & Environment", "criticality": "Non-critical", "source": "[GAP: site_compressed_air]" },
+      { "id": "URS-014", "text": "Electronic records and signatures shall comply with 21 CFR Part 11 / EU GMP Annex 11, including audit trail and access control.", "category": "Regulatory & Data Integrity", "criticality": "Critical", "source": "<source: 21 CFR Part 11>" },
+      { "id": "URS-015", "text": "The supplier shall provide operation and maintenance manuals, drawings, calibration certificates and material certificates.", "category": "Documentation & Training", "criticality": "Non-critical", "source": "<source: EU GMP Annex 15>" },
+      { "id": "URS-016", "text": "Acceptance: all critical requirements shall be verified through IQ/OQ/PQ with documented, traceable results before release for use.", "category": "Acceptance", "criticality": "Critical", "source": "<source: EU GMP Annex 15>" }
+    ]
+  }
+}

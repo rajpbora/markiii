@@ -1,0 +1,262 @@
+import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import type Anthropic from "@anthropic-ai/sdk";
+import { getAnthropic, hasAnthropicEnv, MODEL_DRAFT } from "../clients/anthropic";
+import {
+  EQUIPMENT_SPEC_FIELDS,
+  type EquipmentSpec,
+  type SourceRef,
+} from "../schemas/equipmentSpec";
+import { GAP_FIELDS } from "../schemas/gaps";
+import type { DocId } from "./rulebook.types";
+import {
+  type GeneratedDocId,
+  type GeneratedDocument,
+  type DocumentContent,
+} from "../schemas/document";
+import { buildUrsJsonSchema, validateUrs, type UrsDocument } from "../schemas/urs";
+import { buildIqJsonSchema, IQ_TEST_ITEMS } from "../schemas/iq";
+import { buildOqJsonSchema, OQ_TEST_ITEMS } from "../schemas/oq";
+import { buildPqJsonSchema, PQ_TEST_ITEMS } from "../schemas/pq";
+import { validateProtocol, type QualificationProtocol } from "../schemas/testScript";
+import {
+  ursEditabilityMap,
+  protocolEditabilityMap,
+  type FieldEditabilityMap,
+} from "../schemas/fieldEditability";
+
+// Per-document drafting (playbook §7 step 5; CLAUDE.md M4). Given the locked
+// EquipmentSpec + gap inputs + the upstream documents, draft the next document in the
+// dependency chain (URS → IQ → OQ → PQ). Same shape as discoverer.ts: a forced
+// `emit_document` tool call under a hard wall-clock budget, validated on our side, with
+// a cached fixture write-through (live success) / read (no key or error) so the demo
+// runs offline (golden rule #7). Uses MODEL_DRAFT (opus).
+
+export interface DraftContext {
+  spec: EquipmentSpec;
+  sourceRefs: SourceRef[];
+  gaps: { answers: Record<string, string>; na: Record<string, boolean> };
+  upstream: {
+    urs?: UrsDocument;
+    iq?: QualificationProtocol;
+    oq?: QualificationProtocol;
+  };
+}
+
+const LIVE_BUDGET_MS = 90_000; // opus drafting is slower than extraction
+const fixturePath = (docId: GeneratedDocId) =>
+  join(process.cwd(), "data", "fixtures", `sejong-${docId}.json`);
+
+// ── Prompt building ────────────────────────────────────────────────────────────────
+
+/** A compact, brochure-cited dump of the spec — only the fields that are actually known. */
+function specBlock(spec: EquipmentSpec, refs: SourceRef[]): string {
+  const refByField = new Map(refs.map((r) => [r.field, r]));
+  const lines: string[] = [];
+  for (const f of EQUIPMENT_SPEC_FIELDS) {
+    const v = spec[f.key];
+    if (v === null || v === undefined || v === "") continue;
+    const ref = refByField.get(f.key);
+    const cite = ref ? ` <source: brochure p.${ref.page ?? "?"}>` : "";
+    lines.push(`- ${f.label}${f.unit ? ` (${f.unit})` : ""}: ${v}${cite}`);
+  }
+  return lines.join("\n");
+}
+
+/** Site/operational gap inputs this document consumes; empty/N-A surface as [GAP: …]. */
+function gapBlock(docId: GeneratedDocId, gaps: DraftContext["gaps"]): string {
+  const lines: string[] = [];
+  for (const f of GAP_FIELDS) {
+    if (!f.consumedBy.includes(docId as DocId)) continue;
+    const na = gaps.na[f.key];
+    const ans = (gaps.answers[f.key] ?? "").trim();
+    if (na || !ans) {
+      lines.push(`- ${f.label}: [GAP: ${f.key}] — flag for SME, do not invent a value`);
+    } else {
+      lines.push(`- ${f.label}: ${ans}`);
+    }
+  }
+  return lines.length ? lines.join("\n") : "(no site inputs apply to this document)";
+}
+
+/** URS requirement IDs + text, so downstream test cases can populate urs_trace. */
+function ursTraceBlock(urs?: UrsDocument): string {
+  if (!urs) return "";
+  return (
+    "\n\nURS requirements to trace your test cases against (use these exact IDs in urs_trace):\n" +
+    urs.requirements.map((r) => `- ${r.id} [${r.criticality}] ${r.text}`).join("\n")
+  );
+}
+
+const BASE_RULES = `Hard rules (regulatory drafting aid — a human SME reviews and signs):
+- Ground every statement in the supplied spec or gap inputs. NEVER invent a specification or a requirement.
+- Cite each field: <source: brochure p.X> for spec-derived content, or the relevant regulation, e.g. <source: 21 CFR 211.63> (equipment design/size/location), <source: 21 CFR 211.68> (automatic equipment), or a GAMP 5 / ASTM E2500-25 / EU GMP Annex 15 reference for structure.
+- When a needed value is a [GAP: …] input, write the requirement/test but put the [GAP: …] marker where the value belongs — never fabricate it. Use [NEEDS SME REVIEW] for anything you are unsure of.
+- Call the emit_document tool exactly once with the structured document. Do not write prose outside the tool.`;
+
+interface DocConfig {
+  template: string;
+  schema: () => object;
+  system: (ctx: DraftContext) => string;
+  user: (ctx: DraftContext) => string;
+  build: (raw: unknown) => GeneratedDocument["content"];
+  editability: (content: DocumentContent) => FieldEditabilityMap;
+}
+
+const DOC_CONFIG: Record<GeneratedDocId, DocConfig> = {
+  urs: {
+    template: "URS_V1",
+    schema: buildUrsJsonSchema,
+    system: () =>
+      `You are a validation engineer drafting a User Requirement Specification (URS) for newly received pharmaceutical manufacturing equipment, per GAMP 5 (2nd Ed), ASTM E2500-25, EU GMP Annex 15 and 21 CFR 210/211.
+
+The URS is the parent document. Emit discrete requirements, each tagged with: a category (one of the URS sections), a criticality (Critical drives downstream QRM and verification), and a source citation. Cover operational, functional (output/capacity, compression force, turret speed, tooling, AWC, HMI/recipe/data), performance, safety & EHS, materials of construction, utilities & environment, regulatory & data integrity, documentation & training, and acceptance.
+
+${BASE_RULES}`,
+    user: (ctx) =>
+      `Locked equipment spec (single source of truth):\n${specBlock(ctx.spec, ctx.sourceRefs)}\n\nSite & operational inputs:\n${gapBlock("urs", ctx.gaps)}\n\nDraft the URS now.`,
+    build: (raw) => ({ kind: "urs", ...validateUrs(raw) }),
+    editability: (content) =>
+      content.kind === "urs" ? ursEditabilityMap(content) : [],
+  },
+  iq: {
+    template: "IQ_V1",
+    schema: buildIqJsonSchema,
+    system: () =>
+      `You are a validation engineer drafting an Installation Qualification (IQ) protocol per GAMP 5, ASTM E2500-25 and EU GMP Annex 15. The IQ is an EXECUTABLE TEST SCRIPT (a table of test cases), not prose. It verifies correct installation, utilities, documentation and components. Cover: ${IQ_TEST_ITEMS.join("; ")}. Each test case must have a clear method and an objective acceptance criterion, and trace to the URS requirements it verifies. Leave the execution columns blank.
+
+${BASE_RULES}`,
+    user: (ctx) =>
+      `Locked equipment spec:\n${specBlock(ctx.spec, ctx.sourceRefs)}\n\nSite & operational inputs:\n${gapBlock("iq", ctx.gaps)}${ursTraceBlock(ctx.upstream.urs)}\n\nDraft the IQ test script now.`,
+    build: (raw) => ({ kind: "protocol", ...validateProtocol("iq", raw) }),
+    editability: (content) =>
+      content.kind === "protocol" ? protocolEditabilityMap(content) : [],
+  },
+  oq: {
+    template: "OQ_V1",
+    schema: buildOqJsonSchema,
+    system: () =>
+      `You are a validation engineer drafting an Operational Qualification (OQ) protocol per GAMP 5, ASTM E2500-25 and EU GMP Annex 15. The OQ is an EXECUTABLE TEST SCRIPT verifying functionality across the full operating range, including limits. Prerequisite: IQ complete. Cover: ${OQ_TEST_ITEMS.join("; ")}. Challenge the documented ranges (turret speed min–max, pre/main compression across range, fill depth). Trace each case to the URS. Leave the execution columns blank.
+
+${BASE_RULES}`,
+    user: (ctx) =>
+      `Locked equipment spec:\n${specBlock(ctx.spec, ctx.sourceRefs)}\n\nSite & operational inputs:\n${gapBlock("oq", ctx.gaps)}${ursTraceBlock(ctx.upstream.urs)}\n\nThe IQ has been drafted (prerequisite satisfied). Draft the OQ test script now.`,
+    build: (raw) => ({ kind: "protocol", ...validateProtocol("oq", raw) }),
+    editability: (content) =>
+      content.kind === "protocol" ? protocolEditabilityMap(content) : [],
+  },
+  pq: {
+    template: "PQ_V1",
+    schema: buildPqJsonSchema,
+    system: () =>
+      `You are a validation engineer drafting a Performance Qualification (PQ) protocol per GAMP 5, ASTM E2500-25 and EU GMP Annex 15. The PQ is an EXECUTABLE TEST SCRIPT verifying the equipment consistently makes acceptable product under production conditions. Prerequisite: OQ complete. Cover: ${PQ_TEST_ITEMS.join("; ")}. Acceptance criteria are tied to the product spec / USP — when those values are [GAP: …] inputs, keep the marker. Trace each case to the URS. Leave the execution columns blank.
+
+${BASE_RULES}`,
+    user: (ctx) =>
+      `Locked equipment spec:\n${specBlock(ctx.spec, ctx.sourceRefs)}\n\nSite & operational inputs (PQ recipe & acceptance criteria):\n${gapBlock("pq", ctx.gaps)}${ursTraceBlock(ctx.upstream.urs)}\n\nThe OQ has been drafted (prerequisite satisfied). Draft the PQ test script now.`,
+    build: (raw) => ({ kind: "protocol", ...validateProtocol("pq", raw) }),
+    editability: (content) =>
+      content.kind === "protocol" ? protocolEditabilityMap(content) : [],
+  },
+};
+
+// ── Fixture fallback (golden rule #7) ───────────────────────────────────────────────
+
+async function loadDocFixture(docId: GeneratedDocId): Promise<GeneratedDocument | null> {
+  try {
+    const raw = await readFile(fixturePath(docId), "utf8");
+    const parsed = JSON.parse(raw) as { content?: unknown };
+    const content = DOC_CONFIG[docId].build(parsed.content ?? parsed);
+    return {
+      docId,
+      content,
+      fieldEditability: DOC_CONFIG[docId].editability(content),
+      source: "fixture",
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function writeDocFixture(doc: GeneratedDocument): Promise<void> {
+  await mkdir(join(process.cwd(), "data", "fixtures"), { recursive: true });
+  const body = { docId: doc.docId, content: doc.content };
+  await writeFile(fixturePath(doc.docId), JSON.stringify(body, null, 2) + "\n", "utf8");
+}
+
+// ── Live drafting ───────────────────────────────────────────────────────────────────
+
+function findEmitInput(content: Anthropic.ContentBlock[]): unknown | null {
+  for (const block of content) {
+    if (block.type === "tool_use" && block.name === "emit_document") return block.input;
+  }
+  return null;
+}
+
+async function liveDraft(
+  docId: GeneratedDocId,
+  ctx: DraftContext,
+  signal: AbortSignal,
+): Promise<GeneratedDocument | null> {
+  const cfg = DOC_CONFIG[docId];
+  const client = getAnthropic();
+  const tool: Anthropic.Tool = {
+    name: "emit_document",
+    description: "Return the structured document.",
+    input_schema: cfg.schema() as Anthropic.Tool.InputSchema,
+  };
+
+  const res = await client.messages.create(
+    {
+      model: MODEL_DRAFT,
+      max_tokens: 8192,
+      system: [{ type: "text", text: cfg.system(ctx), cache_control: { type: "ephemeral" } }],
+      tools: [tool],
+      tool_choice: { type: "tool", name: "emit_document" },
+      messages: [{ role: "user", content: cfg.user(ctx) }],
+    },
+    { signal },
+  );
+
+  const emitted = findEmitInput(res.content);
+  if (!emitted) return null;
+  const content = cfg.build(emitted);
+  const doc: GeneratedDocument = {
+    docId,
+    content,
+    fieldEditability: cfg.editability(content),
+    source: "live",
+  };
+  await writeDocFixture(doc).catch(() => {});
+  return doc;
+}
+
+/**
+ * Draft one document. Live attempt under a hard wall-clock budget; on no key / timeout /
+ * error / empty-tool-call, fall back to the cached fixture so the demo always completes.
+ */
+export async function generateDocumentDraft(
+  docId: GeneratedDocId,
+  ctx: DraftContext,
+): Promise<GeneratedDocument> {
+  if (!hasAnthropicEnv()) {
+    const fx = await loadDocFixture(docId);
+    if (fx) return fx;
+    throw new Error(`generateDocumentDraft: no API key and no fixture for "${docId}".`);
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), LIVE_BUDGET_MS);
+  try {
+    const live = await liveDraft(docId, ctx, controller.signal);
+    if (live) return live;
+  } catch {
+    // aborted / network / parse error — fall through to the fixture
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const fx = await loadDocFixture(docId);
+  if (fx) return fx;
+  throw new Error(`generateDocumentDraft: live draft failed and no fixture for "${docId}".`);
+}
