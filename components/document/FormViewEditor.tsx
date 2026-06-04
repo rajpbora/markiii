@@ -9,6 +9,7 @@ import type { UrsDocument, UrsCategory } from "@/lib/schemas/urs";
 import { URS_CATEGORIES } from "@/lib/schemas/urs";
 import type { QualificationProtocol } from "@/lib/schemas/testScript";
 import type { DocStatus, SignatureRecord } from "@/lib/workflow/stateMachine";
+import { Download } from "lucide-react";
 import { StatusBadge } from "@/components/workflow/StatusBadge";
 import { DocField, GenBlock } from "./DocField";
 import { SignatureBlock } from "./SignatureBlock";
@@ -51,6 +52,7 @@ export interface FormViewEditorProps {
   reviewLoading: boolean;
   reviewError: string | null;
   onRunReview: () => void;
+  onExport: () => void;
 }
 
 export function FormViewEditor(props: FormViewEditorProps) {
@@ -69,6 +71,7 @@ export function FormViewEditor(props: FormViewEditorProps) {
     reviewLoading,
     reviewError,
     onRunReview,
+    onExport,
   } = props;
 
   const classOf = (path: string): FieldClass | undefined =>
@@ -81,7 +84,17 @@ export function FormViewEditor(props: FormViewEditorProps) {
           <span className="ui-micro text-ink-muted">
             {docId.toUpperCase()} · {DOC_TYPE[docId]}
           </span>
-          <StatusBadge status={status} />
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onExport}
+              className="inline-flex h-[30px] items-center gap-1.5 rounded-sm border border-line-strong bg-paper px-2.5 text-[12.5px] font-medium text-ink-secondary transition-colors hover:bg-bg-app hover:text-ink"
+            >
+              <Download className="size-3.5" strokeWidth={1.9} aria-hidden />
+              .docx
+            </button>
+            <StatusBadge status={status} />
+          </div>
         </div>
         <h1 className="doc-title mt-1.5 text-ink">{title}</h1>
         <div className="mt-1.5 flex flex-wrap gap-3.5 text-[12px] text-ink-muted">

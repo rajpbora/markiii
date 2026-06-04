@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Lock } from "lucide-react";
+import { Lock, Download } from "lucide-react";
 import type { RoutedDocument } from "@/lib/agents/router";
 import type { WorkflowState } from "@/lib/workflow/stateMachine";
 import type { DocumentContent, GeneratedDocId } from "@/lib/schemas/document";
@@ -206,6 +206,45 @@ export function WorkspaceClient({
     }
   }
 
+  function triggerDownload(href: string) {
+    const a = document.createElement("a");
+    a.href = href;
+    a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  function onExport(docId: GeneratedDocId) {
+    triggerDownload(`/api/export?runId=${encodeURIComponent(runId)}&docId=${docId}`);
+    setAudit((prev) => [
+      {
+        id: rid(),
+        actor: DEFAULT_SIGNER_NAME,
+        action: "export_document",
+        target: docId,
+        ts: new Date().toISOString(),
+        fresh: true,
+      },
+      ...prev,
+    ]);
+  }
+
+  function onExportAll() {
+    triggerDownload(`/api/export?runId=${encodeURIComponent(runId)}&all=1`);
+    setAudit((prev) => [
+      {
+        id: rid(),
+        actor: DEFAULT_SIGNER_NAME,
+        action: "export_binder",
+        target: null,
+        ts: new Date().toISOString(),
+        fresh: true,
+      },
+      ...prev,
+    ]);
+  }
+
   async function confirmSign(name: string) {
     const docId = modalDocId;
     if (!docId) return;
@@ -271,20 +310,30 @@ export function WorkspaceClient({
         <span className="border-l border-hairline pl-4 text-[13px] text-ink-secondary">
           Qualifying <span className="font-semibold text-ink">{equipmentLabel}</span>
         </span>
-        <div className="ml-auto flex items-center gap-2.5">
-          <span className="mono-id text-ink-secondary">{signedCount} of 6 signed</span>
-          <span className="flex gap-[3px]" aria-hidden>
-            {core.map((d) => {
-              const s = workflow.docs[d.id]?.status;
-              const cls =
-                s === "Signed"
-                  ? "bg-signed-fg"
-                  : s === "Locked"
-                    ? "bg-hairline"
-                    : "bg-primary";
-              return <i key={d.id} className={`h-[5px] w-[18px] rounded-full ${cls}`} />;
-            })}
-          </span>
+        <div className="ml-auto flex items-center gap-3.5">
+          <div className="flex items-center gap-2.5">
+            <span className="mono-id text-ink-secondary">{signedCount} of 6 signed</span>
+            <span className="flex gap-[3px]" aria-hidden>
+              {core.map((d) => {
+                const s = workflow.docs[d.id]?.status;
+                const cls =
+                  s === "Signed"
+                    ? "bg-signed-fg"
+                    : s === "Locked"
+                      ? "bg-hairline"
+                      : "bg-primary";
+                return <i key={d.id} className={`h-[5px] w-[18px] rounded-full ${cls}`} />;
+              })}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onExportAll}
+            className="inline-flex h-[32px] items-center gap-1.5 rounded-sm border border-line-strong bg-paper px-3 text-[13px] font-medium text-ink-secondary transition-colors hover:bg-bg-app hover:text-ink"
+          >
+            <Download className="size-3.5" strokeWidth={1.9} aria-hidden />
+            Export all
+          </button>
         </div>
       </header>
 
@@ -330,6 +379,7 @@ export function WorkspaceClient({
                 reviewLoading={reviewLoading === selected}
                 reviewError={reviewError[selected] || null}
                 onRunReview={runReview}
+                onExport={() => onExport(selected)}
               />
             )}
           </div>
