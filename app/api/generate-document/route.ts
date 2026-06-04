@@ -8,13 +8,20 @@ import {
   appendAudit,
   getRun,
   getGaps,
+  replaceEmittedIds,
+  replaceTraceabilityLinks,
   SpecNotLockedError,
   PrereqNotGeneratedError,
 } from "@/lib/db/queries";
 import { loadRulebook } from "@/lib/agents/rulebook";
 import { buildDag, prerequisitesFor } from "@/lib/workflow/dag";
-import { generateDocumentDraft, type DraftContext } from "@/lib/agents/drafter";
+import {
+  generateDocumentDraft,
+  type DraftContext,
+  type DraftMeta,
+} from "@/lib/agents/drafter";
 import { deriveRtm } from "@/lib/agents/rtm";
+import { extractEmittedIds, deriveTraceabilityLinks } from "@/lib/agents/persistArtifacts";
 import {
   isGeneratedDocId,
   type GeneratedDocId,
@@ -113,6 +120,7 @@ export async function POST(req: Request) {
     docs.find((d) => d.docId === id)?.content;
 
   let draft: GeneratedDocument;
+  let meta: DraftMeta | null = null;
   if (docId === "rtm") {
     // Golden rule #4: the RTM is DERIVED in code from URS + IQ/OQ/PQ, never drafted.
     draft = deriveRtm(
@@ -136,7 +144,9 @@ export async function POST(req: Request) {
       gaps: { answers: gapsRow?.answers ?? {}, na: gapsRow?.na ?? {} },
       upstream,
     };
-    draft = await generateDocumentDraft(docId, ctx);
+    const result = await generateDocumentDraft(docId, ctx);
+    draft = result;
+    meta = result.meta;
   }
   const template = activity.documents.find((d) => d.id === docId)?.template ?? `${docId.toUpperCase()}_V1`;
 
@@ -148,11 +158,31 @@ export async function POST(req: Request) {
     source: draft.source,
     generatedBy: "agent",
   });
+
+  // Normalized persistence (M7): index the document's emitted IDs, and — for the derived
+  // RTM — explode its rows into queryable traceability links.
+  await replaceEmittedIds(runId, docId, extractEmittedIds(draft.content));
+  if (draft.content.kind === "rtm") {
+    await replaceTraceabilityLinks(runId, deriveTraceabilityLinks(draft.content));
+  }
+
+  // Provenance captured for the audit log (inputs / sources / output / timestamp).
+  const brochurePages = [
+    ...new Set(spec.source_refs.map((r) => r.page).filter((p) => p != null)),
+  ];
   await appendAudit(runId, {
     actor: "agent",
     action: "generate_document",
     target: docId,
-    detail: { source: draft.source, template, items: itemCount(draft.content) },
+    detail: {
+      model: docId === "rtm" ? "derived (no LLM)" : meta?.model,
+      source: draft.source,
+      template,
+      items: itemCount(draft.content),
+      promptChars: meta?.promptChars ?? 0,
+      sources: { brochurePages, upstream: prereqs },
+      generatedAt: new Date().toISOString(),
+    },
   });
 
   return NextResponse.json({

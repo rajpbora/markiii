@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
+import { createHash } from "node:crypto";
 import {
   getRun,
+  getDocument,
   updateWorkflowState,
   appendAudit,
+  insertSignature,
 } from "@/lib/db/queries";
 import { loadRulebook } from "@/lib/agents/rulebook";
 import { buildDag } from "@/lib/workflow/dag";
@@ -82,11 +85,26 @@ export async function POST(req: Request) {
 
   await updateWorkflowState(runId, next);
   const signedAt = next.docs[docId].signature?.signedAt ?? new Date().toISOString();
+
+  // Part-11 ledger (M7): record an immutable signature row bound to a hash of the exact
+  // document content that was signed (so the signed version is provable later). The
+  // workflow_state JSON remains the live state machine; this is the append-only record.
+  const signedDoc = await getDocument(runId, docId);
+  const contentHash = signedDoc
+    ? createHash("sha256").update(JSON.stringify(signedDoc.content)).digest("hex")
+    : null;
+  await insertSignature(runId, {
+    docId,
+    signerName: signer.name,
+    signerRole: signer.role,
+    contentHash,
+    activated,
+  });
   await appendAudit(runId, {
     actor: `${signer.name} — ${signer.role}`,
     action: "sign_document",
     target: docId,
-    detail: { signedAt, activated },
+    detail: { signedAt, activated, contentHash },
   });
 
   return NextResponse.json({ ok: true, docId, state: next, activated, signedAt });

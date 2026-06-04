@@ -301,17 +301,28 @@ async function liveDraft(
   return doc;
 }
 
+/** Lightweight provenance for the audit log (M7) — model + prompt size for the draft. */
+export interface DraftMeta {
+  model: string; // MODEL_DRAFT when live; "fixture" when read from cache
+  promptChars: number; // size of the rendered user prompt (input provenance)
+}
+
+export type DraftResult = GeneratedDocument & { meta: DraftMeta };
+
 /**
  * Draft one document. Live attempt under a hard wall-clock budget; on no key / timeout /
  * error / empty-tool-call, fall back to the cached fixture so the demo always completes.
+ * Returns the document plus lightweight meta the route records in the audit log.
  */
 export async function generateDocumentDraft(
   docId: DraftableDocId,
   ctx: DraftContext,
-): Promise<GeneratedDocument> {
+): Promise<DraftResult> {
+  const promptChars = DOC_CONFIG[docId].user(ctx).length;
+
   if (!hasAnthropicEnv()) {
     const fx = await loadDocFixture(docId);
-    if (fx) return fx;
+    if (fx) return { ...fx, meta: { model: "fixture", promptChars } };
     throw new Error(`generateDocumentDraft: no API key and no fixture for "${docId}".`);
   }
 
@@ -319,7 +330,7 @@ export async function generateDocumentDraft(
   const timer = setTimeout(() => controller.abort(), LIVE_BUDGET_MS);
   try {
     const live = await liveDraft(docId, ctx, controller.signal);
-    if (live) return live;
+    if (live) return { ...live, meta: { model: MODEL_DRAFT, promptChars } };
   } catch {
     // aborted / network / parse error — fall through to the fixture
   } finally {
@@ -327,6 +338,6 @@ export async function generateDocumentDraft(
   }
 
   const fx = await loadDocFixture(docId);
-  if (fx) return fx;
+  if (fx) return { ...fx, meta: { model: "fixture", promptChars } };
   throw new Error(`generateDocumentDraft: live draft failed and no fixture for "${docId}".`);
 }
