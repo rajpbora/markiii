@@ -1,0 +1,24 @@
+{
+  "docId": "vsr",
+  "content": {
+    "kind": "vsr",
+    "title": "Validation Summary Report — Sejong GRC-18 Rotary Tablet Press",
+    "scope": "This Validation Summary Report covers the qualification of the Sejong Pharmatech GRC-18 rotary tablet press received for solid oral dosage manufacturing. It summarises the User Requirement Specification and the Installation, Operational and Performance Qualification protocols prepared for the equipment, and records the traceability of user requirements to qualification test cases. It does not cover the deferred Design Qualification (DQ) or Computer System Validation (CSV) branches, which are modeled in the qualification plan but out of scope for this report.",
+    "activity_summary": "A User Requirement Specification defining 16 requirements was prepared and approved as the parent document. From it, three executable qualification protocols were drafted in dependency order: an Installation Qualification (10 test cases) verifying documentation, components, utilities, calibration, installed software and safety features; an Operational Qualification (11 test cases) challenging the documented operating ranges (turret speed, pre/main compression, fill depth), access roles, alarms/interlocks/E-stop and data capture; and a Performance Qualification (10 test cases) confirming the press consistently produces tablets meeting the product specification across the qualified speed range. The protocols are prepared and ready for execution; result columns are blank pending execution.",
+    "deviations": "No deviations have been recorded at this stage. The protocol deviation logs are blank and are completed during execution; any deviations raised during execution will be assessed, resolved and summarised here before release.",
+    "rtm_coverage_statement": "The derived Requirements Traceability Matrix links every URS requirement to its verifying IQ/OQ/PQ test cases. 10 of 11 critical requirements are traced to at least one test case; the remaining critical requirement, URS-016 (the acceptance requirement that all critical requirements be verified before release), is satisfied by completion of the qualification rather than a discrete test case and is tracked as an outstanding item. All 5 non-critical requirements are traced. Full coverage of critical requirements will be confirmed on successful execution of the linked protocols.",
+    "outstanding_items": [
+      "URS-016 (Acceptance, Critical): not traced to a discrete test case — closed by successful execution and review of the full IQ/OQ/PQ set.",
+      "[GAP: serial number] — equipment serial number to be recorded at installation.",
+      "[GAP: asset tag] — site asset/equipment ID to be assigned.",
+      "[GAP: product_contact_material] — 316L / product-contact material certificate to be confirmed (URS-011, IQ-003).",
+      "[GAP: site_electrical_supply] — site electrical supply confirmation (IQ-007).",
+      "[GAP: site_compressed_air] — compressed air supply/quality confirmation (URS-013, IQ-008).",
+      "[GAP: site_exhaust_hvac] — dust extraction tie-in to site exhaust (IQ-006).",
+      "[GAP: pq_recipe_ref] — PQ product/recipe reference to be defined (PQ-001).",
+      "[GAP: pq_run_speeds] — PQ run speeds (min/target/max) to be defined (PQ-002…004).",
+      "[GAP: ac_tablet_weight], [GAP: ac_hardness], [GAP: ac_thickness], [GAP: ac_friability], [GAP: ac_disintegration], [GAP: ac_content_uniformity] — product-specification acceptance criteria to be supplied by the SME for the PQ."
+    ],
+    "release_recommendation": "Based on the documented qualification activities and the traceability established by the RTM, the Sejong GRC-18 rotary tablet press is recommended for release for routine GMP use SUBJECT TO: (a) successful execution and approval of the IQ, OQ and PQ protocols with all acceptance criteria met; (b) closure of the outstanding items listed above, including SME confirmation of the product-specification acceptance criteria and site utility connections; and (c) confirmation that all critical requirements (including URS-016) are verified. This is a conditional recommendation; the equipment must not be released for production until these conditions are satisfied and the executed protocols are approved."
+  }
+}

@@ -23,17 +23,19 @@ import {
 } from "@/lib/schemas/document";
 import type { UrsDocument } from "@/lib/schemas/urs";
 import type { QualificationProtocol } from "@/lib/schemas/testScript";
+import type { RtmDocument } from "@/lib/schemas/rtm";
 
 export const runtime = "nodejs";
 
 // Every document the pipeline can generate; used to filter the DAG prereq set to the
-// docs this route actually produces (so e.g. RTM's prereqs are all checked).
-const GENERATED: GeneratedDocId[] = ["urs", "iq", "oq", "pq", "rtm"];
+// docs this route actually produces (so e.g. VSR's prereqs — incl. the RTM — are checked).
+const GENERATED: GeneratedDocId[] = ["urs", "iq", "oq", "pq", "rtm", "vsr"];
 
 /** Audit roll-up count, per document kind. */
 function itemCount(c: DocumentContent): number {
   if (c.kind === "urs") return c.requirements.length;
   if (c.kind === "rtm") return c.rows.length;
+  if (c.kind === "vsr") return c.outstanding_items.length;
   return c.test_cases.length; // protocol
 }
 
@@ -125,6 +127,8 @@ export async function POST(req: Request) {
       if (d.content.kind === "urs") upstream.urs = d.content as unknown as UrsDocument;
       else if (d.docId === "iq") upstream.iq = d.content as unknown as QualificationProtocol;
       else if (d.docId === "oq") upstream.oq = d.content as unknown as QualificationProtocol;
+      else if (d.docId === "pq") upstream.pq = d.content as unknown as QualificationProtocol;
+      else if (d.content.kind === "rtm") upstream.rtm = d.content as unknown as RtmDocument;
     }
     const ctx: DraftContext = {
       spec: spec.spec,

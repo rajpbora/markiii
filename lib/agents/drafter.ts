@@ -22,10 +22,13 @@ import { buildUrsJsonSchema, validateUrs, type UrsDocument } from "../schemas/ur
 import { buildIqJsonSchema, IQ_TEST_ITEMS } from "../schemas/iq";
 import { buildOqJsonSchema, OQ_TEST_ITEMS } from "../schemas/oq";
 import { buildPqJsonSchema, PQ_TEST_ITEMS } from "../schemas/pq";
+import { buildVsrJsonSchema, validateVsr } from "../schemas/vsr";
 import { validateProtocol, type QualificationProtocol } from "../schemas/testScript";
+import type { RtmDocument } from "../schemas/rtm";
 import {
   ursEditabilityMap,
   protocolEditabilityMap,
+  vsrEditabilityMap,
   type FieldEditabilityMap,
 } from "../schemas/fieldEditability";
 
@@ -44,6 +47,8 @@ export interface DraftContext {
     urs?: UrsDocument;
     iq?: QualificationProtocol;
     oq?: QualificationProtocol;
+    pq?: QualificationProtocol;
+    rtm?: RtmDocument;
   };
 }
 
@@ -90,6 +95,53 @@ function ursTraceBlock(urs?: UrsDocument): string {
     "\n\nURS requirements to trace your test cases against (use these exact IDs in urs_trace):\n" +
     urs.requirements.map((r) => `- ${r.id} [${r.criticality}] ${r.text}`).join("\n")
   );
+}
+
+const GAP_RE = /\[GAP:[^\]]*\]|\[NEEDS SME REVIEW\]/gi;
+
+/** Harvest the unique gap markers carried in the upstream documents' source fields. */
+function collectGapMarkers(ctx: DraftContext): string[] {
+  const sources: string[] = [];
+  ctx.upstream.urs?.requirements.forEach((r) => sources.push(r.source));
+  for (const p of [ctx.upstream.iq, ctx.upstream.oq, ctx.upstream.pq]) {
+    p?.test_cases.forEach((tc) => sources.push(tc.source));
+    p?.system_identification &&
+      sources.push(p.system_identification.serial, p.system_identification.asset_tag);
+  }
+  const found = new Set<string>();
+  for (const s of sources) {
+    const m = s.match(GAP_RE);
+    if (m) m.forEach((g) => found.add(g));
+  }
+  return [...found];
+}
+
+/** A compact, code-derived facts block the VSR narrative must be grounded on. */
+function vsrFactsBlock(ctx: DraftContext): string {
+  const { urs, iq, oq, pq, rtm } = ctx.upstream;
+  const cov = rtm?.coverage;
+  const lines = [
+    `- URS requirements: ${urs?.requirements.length ?? 0}`,
+    `- IQ test cases: ${iq?.test_cases.length ?? 0}`,
+    `- OQ test cases: ${oq?.test_cases.length ?? 0}`,
+    `- PQ test cases: ${pq?.test_cases.length ?? 0}`,
+  ];
+  if (cov) {
+    lines.push(
+      `- RTM coverage — critical requirements traced: ${cov.critical_traced}/${cov.critical_total}; non-critical: ${cov.noncritical_traced}/${cov.noncritical_total}`,
+      `- All critical requirements traced: ${cov.all_critical_traced ? "YES" : "NO"}`,
+      cov.untraced.length
+        ? `- Untraced requirement IDs: ${cov.untraced.join(", ")}`
+        : `- Untraced requirement IDs: none`,
+    );
+  }
+  const gaps = collectGapMarkers(ctx);
+  lines.push(
+    gaps.length
+      ? `- Open gap markers (carry verbatim into outstanding_items): ${gaps.join(", ")}`
+      : `- Open gap markers: none`,
+  );
+  return lines.join("\n");
 }
 
 const BASE_RULES = `Hard rules (regulatory drafting aid — a human SME reviews and signs):
@@ -161,6 +213,20 @@ ${BASE_RULES}`,
     build: (raw) => ({ kind: "protocol", ...validateProtocol("pq", raw) }),
     editability: (content) =>
       content.kind === "protocol" ? protocolEditabilityMap(content) : [],
+  },
+  vsr: {
+    template: "VSR_V1",
+    schema: buildVsrJsonSchema,
+    system: () =>
+      `You are a validation engineer drafting the Validation Summary Report (VSR) — the terminal document that closes the qualification — per GAMP 5 (2nd Ed), ASTM E2500-25 and EU GMP Annex 15. Summarise the URS/IQ/OQ/PQ activities, state deviations & resolutions, give an RTM coverage statement, list outstanding items, and make a release recommendation.
+
+CRITICAL grounding rules: use ONLY the facts supplied below — never invent counts, coverage figures, or new outstanding items. Carry the supplied [GAP: …] / [NEEDS SME REVIEW] markers verbatim into outstanding_items. The protocols have not been executed yet (result columns blank), so the release recommendation MUST be CONDITIONAL — recommended for release subject to successful execution of the approved protocols and closure of the outstanding items — and explicitly conditional if any critical requirement is untraced.
+
+${BASE_RULES}`,
+    user: (ctx) =>
+      `Equipment: ${ctx.spec.manufacturer ?? ""} ${ctx.spec.model ?? ""}.\n\nDerived facts (single source of truth — do not contradict or invent beyond these):\n${vsrFactsBlock(ctx)}\n\nDraft the Validation Summary Report now.`,
+    build: (raw) => ({ kind: "vsr", ...validateVsr(raw) }),
+    editability: (content) => (content.kind === "vsr" ? vsrEditabilityMap(content) : []),
   },
 };
 

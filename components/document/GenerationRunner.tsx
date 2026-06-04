@@ -16,6 +16,7 @@ const DOC_NAMES: Record<GeneratedDocId, string> = {
   oq: "Operational Qualification",
   pq: "Performance Qualification",
   rtm: "Requirements Traceability Matrix",
+  vsr: "Validation Summary Report",
 };
 
 type Phase = "pending" | "generating" | "done" | "error";

@@ -6,18 +6,20 @@
 import type { UrsDocument } from "./urs";
 import type { QualificationProtocol } from "./testScript";
 import type { RtmDocument } from "./rtm";
+import type { VsrDocument } from "./vsr";
 import type { FieldEditabilityMap } from "./fieldEditability";
 
-/** The documents the pipeline generates, in dependency order (VSR added in M5b). */
-export type GeneratedDocId = "urs" | "iq" | "oq" | "pq" | "rtm";
+/** The Core-6 documents the pipeline generates, in dependency order. */
+export type GeneratedDocId = "urs" | "iq" | "oq" | "pq" | "rtm" | "vsr";
 
-export const GENERATED_DOC_ORDER: GeneratedDocId[] = ["urs", "iq", "oq", "pq", "rtm"];
+export const GENERATED_DOC_ORDER: GeneratedDocId[] = ["urs", "iq", "oq", "pq", "rtm", "vsr"];
 
 /** Discriminated union of the structured document content. */
 export type DocumentContent =
   | ({ kind: "urs" } & UrsDocument)
   | ({ kind: "protocol" } & QualificationProtocol)
-  | ({ kind: "rtm" } & RtmDocument);
+  | ({ kind: "rtm" } & RtmDocument)
+  | ({ kind: "vsr" } & VsrDocument);
 
 export interface GeneratedDocument {
   docId: GeneratedDocId;
@@ -27,5 +29,7 @@ export interface GeneratedDocument {
 }
 
 export function isGeneratedDocId(v: unknown): v is GeneratedDocId {
-  return v === "urs" || v === "iq" || v === "oq" || v === "pq" || v === "rtm";
+  return (
+    v === "urs" || v === "iq" || v === "oq" || v === "pq" || v === "rtm" || v === "vsr"
+  );
 }

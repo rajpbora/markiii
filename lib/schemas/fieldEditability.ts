@@ -15,6 +15,7 @@
 import type { UrsDocument } from "./urs";
 import type { QualificationProtocol } from "./testScript";
 import type { RtmDocument } from "./rtm";
+import type { VsrDocument } from "./vsr";
 
 export type FieldClass =
   | "editable"
@@ -119,6 +120,27 @@ export function rtmEditabilityMap(doc: RtmDocument): FieldEditabilityMap {
     ]) {
       map.push({ path: `rows[${i}].${col}`, class: "system-generated" });
     }
+  });
+  return map;
+}
+
+/**
+ * VSR editability: the narrative + derived sections are system-generated (read-only in
+ * the form-view); the approval block is the signature gate (signed in M6).
+ */
+export function vsrEditabilityMap(doc: VsrDocument): FieldEditabilityMap {
+  const map: FieldEditabilityMap = [
+    { path: "scope", class: "system-generated" },
+    { path: "activity_summary", class: "system-generated" },
+    { path: "deviations", class: "system-generated" },
+    { path: "rtm_coverage_statement", class: "system-generated" },
+    { path: "release_recommendation", class: "system-generated" },
+  ];
+  doc.outstanding_items.forEach((_item, i) => {
+    map.push({ path: `outstanding_items[${i}]`, class: "system-generated" });
+  });
+  doc.approval.forEach((_s, i) => {
+    map.push({ path: `approval[${i}]`, class: "signature" });
   });
   return map;
 }
