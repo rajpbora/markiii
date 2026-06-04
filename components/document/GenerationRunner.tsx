@@ -15,6 +15,7 @@ const DOC_NAMES: Record<GeneratedDocId, string> = {
   iq: "Installation Qualification",
   oq: "Operational Qualification",
   pq: "Performance Qualification",
+  rtm: "Requirements Traceability Matrix",
 };
 
 type Phase = "pending" | "generating" | "done" | "error";

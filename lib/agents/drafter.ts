@@ -14,6 +14,10 @@ import {
   type GeneratedDocument,
   type DocumentContent,
 } from "../schemas/document";
+
+// The documents the LLM drafter produces. The RTM is excluded — it is DERIVED in code
+// (lib/agents/rtm.ts), never drafted (golden rule #4).
+type DraftableDocId = Exclude<GeneratedDocId, "rtm">;
 import { buildUrsJsonSchema, validateUrs, type UrsDocument } from "../schemas/urs";
 import { buildIqJsonSchema, IQ_TEST_ITEMS } from "../schemas/iq";
 import { buildOqJsonSchema, OQ_TEST_ITEMS } from "../schemas/oq";
@@ -44,7 +48,7 @@ export interface DraftContext {
 }
 
 const LIVE_BUDGET_MS = 90_000; // opus drafting is slower than extraction
-const fixturePath = (docId: GeneratedDocId) =>
+const fixturePath = (docId: DraftableDocId) =>
   join(process.cwd(), "data", "fixtures", `sejong-${docId}.json`);
 
 // ── Prompt building ────────────────────────────────────────────────────────────────
@@ -64,7 +68,7 @@ function specBlock(spec: EquipmentSpec, refs: SourceRef[]): string {
 }
 
 /** Site/operational gap inputs this document consumes; empty/N-A surface as [GAP: …]. */
-function gapBlock(docId: GeneratedDocId, gaps: DraftContext["gaps"]): string {
+function gapBlock(docId: DraftableDocId, gaps: DraftContext["gaps"]): string {
   const lines: string[] = [];
   for (const f of GAP_FIELDS) {
     if (!f.consumedBy.includes(docId as DocId)) continue;
@@ -103,7 +107,7 @@ interface DocConfig {
   editability: (content: DocumentContent) => FieldEditabilityMap;
 }
 
-const DOC_CONFIG: Record<GeneratedDocId, DocConfig> = {
+const DOC_CONFIG: Record<DraftableDocId, DocConfig> = {
   urs: {
     template: "URS_V1",
     schema: buildUrsJsonSchema,
@@ -162,7 +166,7 @@ ${BASE_RULES}`,
 
 // ── Fixture fallback (golden rule #7) ───────────────────────────────────────────────
 
-async function loadDocFixture(docId: GeneratedDocId): Promise<GeneratedDocument | null> {
+async function loadDocFixture(docId: DraftableDocId): Promise<GeneratedDocument | null> {
   try {
     const raw = await readFile(fixturePath(docId), "utf8");
     const parsed = JSON.parse(raw) as { content?: unknown };
@@ -181,7 +185,7 @@ async function loadDocFixture(docId: GeneratedDocId): Promise<GeneratedDocument 
 async function writeDocFixture(doc: GeneratedDocument): Promise<void> {
   await mkdir(join(process.cwd(), "data", "fixtures"), { recursive: true });
   const body = { docId: doc.docId, content: doc.content };
-  await writeFile(fixturePath(doc.docId), JSON.stringify(body, null, 2) + "\n", "utf8");
+  await writeFile(fixturePath(doc.docId as DraftableDocId), JSON.stringify(body, null, 2) + "\n", "utf8");
 }
 
 // ── Live drafting ───────────────────────────────────────────────────────────────────
@@ -194,7 +198,7 @@ function findEmitInput(content: Anthropic.ContentBlock[]): unknown | null {
 }
 
 async function liveDraft(
-  docId: GeneratedDocId,
+  docId: DraftableDocId,
   ctx: DraftContext,
   signal: AbortSignal,
 ): Promise<GeneratedDocument | null> {
@@ -236,7 +240,7 @@ async function liveDraft(
  * error / empty-tool-call, fall back to the cached fixture so the demo always completes.
  */
 export async function generateDocumentDraft(
-  docId: GeneratedDocId,
+  docId: DraftableDocId,
   ctx: DraftContext,
 ): Promise<GeneratedDocument> {
   if (!hasAnthropicEnv()) {

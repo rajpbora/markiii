@@ -14,13 +14,28 @@ import {
 import { loadRulebook } from "@/lib/agents/rulebook";
 import { buildDag, prerequisitesFor } from "@/lib/workflow/dag";
 import { generateDocumentDraft, type DraftContext } from "@/lib/agents/drafter";
-import { isGeneratedDocId, type GeneratedDocId } from "@/lib/schemas/document";
+import { deriveRtm } from "@/lib/agents/rtm";
+import {
+  isGeneratedDocId,
+  type GeneratedDocId,
+  type DocumentContent,
+  type GeneratedDocument,
+} from "@/lib/schemas/document";
 import type { UrsDocument } from "@/lib/schemas/urs";
 import type { QualificationProtocol } from "@/lib/schemas/testScript";
 
 export const runtime = "nodejs";
 
-const DRAFTABLE: GeneratedDocId[] = ["urs", "iq", "oq", "pq"];
+// Every document the pipeline can generate; used to filter the DAG prereq set to the
+// docs this route actually produces (so e.g. RTM's prereqs are all checked).
+const GENERATED: GeneratedDocId[] = ["urs", "iq", "oq", "pq", "rtm"];
+
+/** Audit roll-up count, per document kind. */
+function itemCount(c: DocumentContent): number {
+  if (c.kind === "urs") return c.requirements.length;
+  if (c.kind === "rtm") return c.rows.length;
+  return c.test_cases.length; // protocol
+}
 
 /**
  * POST { runId, docId } — generate ONE document (M4). Enforces, in order:
@@ -42,7 +57,7 @@ export async function POST(req: Request) {
   if (!runId) return NextResponse.json({ error: "Missing runId" }, { status: 400 });
   if (!docId) {
     return NextResponse.json(
-      { error: `docId must be one of ${DRAFTABLE.join(", ")}` },
+      { error: `docId must be one of ${GENERATED.join(", ")}` },
       { status: 400 },
     );
   }
@@ -78,7 +93,7 @@ export async function POST(req: Request) {
     rulebook.activities.find((a) => a.key === run?.activity_key) ?? rulebook.activities[0];
   const dag = buildDag(activity.documents);
   const prereqs = prerequisitesFor(dag, docId).filter((p): p is GeneratedDocId =>
-    DRAFTABLE.includes(p as GeneratedDocId),
+    GENERATED.includes(p as GeneratedDocId),
   );
   try {
     await assertPrereqsGenerated(runId, docId, prereqs);
@@ -89,24 +104,36 @@ export async function POST(req: Request) {
     throw e;
   }
 
-  // Build the drafting context: locked spec + gaps + upstream documents.
+  // Load the upstream documents (prereqs are guaranteed present by the gate above).
   const gapsRow = await getGaps(runId);
   const docs = await getDocuments(runId);
-  const upstream: DraftContext["upstream"] = {};
-  for (const d of docs) {
-    if (d.content.kind === "urs") upstream.urs = d.content as unknown as UrsDocument;
-    else if (d.docId === "iq") upstream.iq = d.content as unknown as QualificationProtocol;
-    else if (d.docId === "oq") upstream.oq = d.content as unknown as QualificationProtocol;
+  const contentOf = (id: GeneratedDocId): DocumentContent | undefined =>
+    docs.find((d) => d.docId === id)?.content;
+
+  let draft: GeneratedDocument;
+  if (docId === "rtm") {
+    // Golden rule #4: the RTM is DERIVED in code from URS + IQ/OQ/PQ, never drafted.
+    draft = deriveRtm(
+      contentOf("urs") as unknown as UrsDocument,
+      contentOf("iq") as unknown as QualificationProtocol,
+      contentOf("oq") as unknown as QualificationProtocol,
+      contentOf("pq") as unknown as QualificationProtocol,
+    );
+  } else {
+    const upstream: DraftContext["upstream"] = {};
+    for (const d of docs) {
+      if (d.content.kind === "urs") upstream.urs = d.content as unknown as UrsDocument;
+      else if (d.docId === "iq") upstream.iq = d.content as unknown as QualificationProtocol;
+      else if (d.docId === "oq") upstream.oq = d.content as unknown as QualificationProtocol;
+    }
+    const ctx: DraftContext = {
+      spec: spec.spec,
+      sourceRefs: spec.source_refs,
+      gaps: { answers: gapsRow?.answers ?? {}, na: gapsRow?.na ?? {} },
+      upstream,
+    };
+    draft = await generateDocumentDraft(docId, ctx);
   }
-
-  const ctx: DraftContext = {
-    spec: spec.spec,
-    sourceRefs: spec.source_refs,
-    gaps: { answers: gapsRow?.answers ?? {}, na: gapsRow?.na ?? {} },
-    upstream,
-  };
-
-  const draft = await generateDocumentDraft(docId, ctx);
   const template = activity.documents.find((d) => d.id === docId)?.template ?? `${docId.toUpperCase()}_V1`;
 
   await upsertDocument(runId, {
@@ -121,14 +148,7 @@ export async function POST(req: Request) {
     actor: "agent",
     action: "generate_document",
     target: docId,
-    detail: {
-      source: draft.source,
-      template,
-      items:
-        draft.content.kind === "urs"
-          ? draft.content.requirements.length
-          : draft.content.test_cases.length,
-    },
+    detail: { source: draft.source, template, items: itemCount(draft.content) },
   });
 
   return NextResponse.json({

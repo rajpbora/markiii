@@ -14,6 +14,7 @@
 
 import type { UrsDocument } from "./urs";
 import type { QualificationProtocol } from "./testScript";
+import type { RtmDocument } from "./rtm";
 
 export type FieldClass =
   | "editable"
@@ -94,5 +95,30 @@ export function protocolEditabilityMap(doc: QualificationProtocol): FieldEditabi
     map.push({ path: `post_approval[${i}]`, class: "signature" });
   });
 
+  return map;
+}
+
+/**
+ * RTM editability: the whole matrix is DERIVED (golden rule #4) — every cell is
+ * read-only in the form-view editor. Each row's fields map to system-generated.
+ */
+export function rtmEditabilityMap(doc: RtmDocument): FieldEditabilityMap {
+  const map: FieldEditabilityMap = [{ path: "purpose", class: "system-generated" }];
+  doc.rows.forEach((_row, i) => {
+    for (const col of [
+      "urs_id",
+      "requirement",
+      "criticality",
+      "spec_ref",
+      "dq_ref",
+      "iq_refs",
+      "oq_refs",
+      "pq_refs",
+      "csv_ref",
+      "status",
+    ]) {
+      map.push({ path: `rows[${i}].${col}`, class: "system-generated" });
+    }
+  });
   return map;
 }

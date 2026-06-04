@@ -3,6 +3,7 @@ import type { UrsDocument, UrsCategory } from "@/lib/schemas/urs";
 import { URS_CATEGORIES } from "@/lib/schemas/urs";
 import type { QualificationProtocol } from "@/lib/schemas/testScript";
 import { TestScriptTable } from "./TestScriptTable";
+import { RtmView } from "./RtmView";
 import { Citation, isGapMarker } from "./Citation";
 
 // Read-only render of a generated document (M4 preview). The form-view editor with
@@ -12,6 +13,7 @@ import { Citation, isGapMarker } from "./Citation";
 
 export function DocumentPreview({ content }: { content: DocumentContent }) {
   if (content.kind === "urs") return <UrsView doc={content} />;
+  if (content.kind === "rtm") return <RtmView doc={content} />;
   return <ProtocolView doc={content} />;
 }
 
