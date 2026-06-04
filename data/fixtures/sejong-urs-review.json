@@ -1,0 +1,16 @@
+{
+  "docId": "urs",
+  "review": {
+    "docId": "urs",
+    "required_items": [
+      { "section": "Structure", "requirement": "Purpose & scope narrative present", "status": "present", "detail": "Section 1 narrative supplied.", "reference": "GAMP 5 §D3.1" },
+      { "section": "Structure", "requirement": "System / equipment description present", "status": "present", "detail": "Section 2 grounded in the locked spec.", "reference": "EU GMP Annex 15 §3.1" },
+      { "section": "Requirements", "requirement": "Requirements are discrete, ID'd, categorised, with criticality and a source", "status": "present", "detail": "16 requirements; 11 marked Critical; each carries a category and citation.", "reference": "GAMP 5 §D7.1" },
+      { "section": "Coverage", "requirement": "All URS sections represented, including Acceptance", "status": "present", "detail": "All 9 categories populated (operational → acceptance).", "reference": "ASTM E2500-25 §7.2" },
+      { "section": "Data integrity", "requirement": "Regulatory & data-integrity requirements captured", "status": "present", "detail": "Dedicated Regulatory & Data Integrity requirement present.", "reference": "EU GMP Annex 11 §1" },
+      { "section": "Acceptance criteria", "requirement": "Site-specific acceptance limits confirmed by SME", "status": "needs_sme_review", "detail": "Product-spec acceptance values (tablet weight/hardness) are collected at the gap stage and verified downstream in PQ.", "reference": "21 CFR 211.165" }
+    ],
+    "regulatory_notes": "The URS conforms structurally to GAMP 5 / ASTM E2500-25 / EU GMP Annex 15 — discrete, traceable, risk-classified requirements with provenance. Site-specific acceptance limits remain SME inputs. 21 CFR Part 11 (electronic records / signatures and audit trail) applies to the deferred automated-control-system (DQ) and computerised-system validation (CSV) requirements this URS references but the MVP does not yet generate.",
+    "summary": { "present": 5, "missing": 0, "needs_sme_review": 1 }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "docId": "oq",
+  "review": {
+    "docId": "oq",
+    "required_items": [
+      { "section": "Structure", "requirement": "Objective, scope, prerequisite (IQ complete) and references present", "status": "present", "detail": "Prerequisite IQ stated; header sections populated.", "reference": "EU GMP Annex 15 §3.2" },
+      { "section": "Test script", "requirement": "Executable test cases with method, acceptance criterion and expected result", "status": "present", "detail": "11 test cases, each with an objective acceptance criterion.", "reference": "ASTM E2500-25 §7.3" },
+      { "section": "Operating range", "requirement": "Functionality challenged across the documented operating ranges, including limits", "status": "present", "detail": "Turret speed, pre/main compression and fill depth challenged across range.", "reference": "EU GMP Annex 15 §3.4" },
+      { "section": "Traceability", "requirement": "Each test case traces to URS requirement IDs", "status": "present", "detail": "Every case carries a urs_trace.", "reference": "GAMP 5 §D7.2" },
+      { "section": "Execution", "requirement": "Execution columns left blank at draft", "status": "present", "detail": "Actual / P-F / By / Date are blank for execution.", "reference": "EU GMP Annex 15 §3.4" },
+      { "section": "Approval", "requirement": "Deviation log and pre/post approval blocks attached", "status": "present", "detail": "Deviation log + approval blocks present.", "reference": "EU GMP Annex 15 §3.3" }
+    ],
+    "regulatory_notes": "The OQ challenges the documented operating ranges with traceable, executable test cases per GAMP 5 / ASTM E2500-25 / EU GMP Annex 15. 21 CFR Part 11 applies to the electronic record / signature handling of execution data and to the deferred control-system (DQ) and CSV scope (automated turret / recipe control).",
+    "summary": { "present": 6, "missing": 0, "needs_sme_review": 0 }
+  }
+}

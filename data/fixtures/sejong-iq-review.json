@@ -1,0 +1,16 @@
+{
+  "docId": "iq",
+  "review": {
+    "docId": "iq",
+    "required_items": [
+      { "section": "Structure", "requirement": "Objective, scope, prerequisites and references present", "status": "present", "detail": "All header sections populated.", "reference": "EU GMP Annex 15 §3.2" },
+      { "section": "Test script", "requirement": "Executable test cases with method, acceptance criterion and expected result", "status": "present", "detail": "10 test cases, each with an objective acceptance criterion.", "reference": "ASTM E2500-25 §7.3" },
+      { "section": "Traceability", "requirement": "Each test case traces to URS requirement IDs", "status": "present", "detail": "Every case carries a urs_trace.", "reference": "GAMP 5 §D7.2" },
+      { "section": "System identification", "requirement": "Manufacturer, model, serial and asset tag recorded", "status": "needs_sme_review", "detail": "Serial number and asset tag are [GAP: …] — recorded by the SME at installation.", "reference": "EU GMP Annex 15 §3.1" },
+      { "section": "Execution", "requirement": "Execution columns left blank at draft", "status": "present", "detail": "Actual / P-F / By / Date are blank for execution.", "reference": "EU GMP Annex 15 §3.4" },
+      { "section": "Approval", "requirement": "Deviation log and pre/post approval blocks attached", "status": "present", "detail": "Deviation log + Prepared/Reviewed/QA approval blocks present.", "reference": "EU GMP Annex 15 §3.3" }
+    ],
+    "regulatory_notes": "The IQ is an executable, traceable test script consistent with GAMP 5 / ASTM E2500-25 / EU GMP Annex 15. Equipment-identity fields are completed at installation by the SME. 21 CFR Part 11 governs the electronic record / signature and audit-trail handling of the executed protocol and applies to the deferred control-system (DQ) and CSV scope.",
+    "summary": { "present": 5, "missing": 0, "needs_sme_review": 1 }
+  }
+}

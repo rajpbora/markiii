@@ -1,0 +1,16 @@
+{
+  "docId": "vsr",
+  "review": {
+    "docId": "vsr",
+    "required_items": [
+      { "section": "Structure", "requirement": "Scope, activity summary, deviations, coverage statement and release recommendation present", "status": "present", "detail": "All required sections populated.", "reference": "EU GMP Annex 15 §6" },
+      { "section": "Grounding", "requirement": "RTM coverage statement grounded on the derived coverage facts", "status": "present", "detail": "States 10 of 11 critical requirements traced.", "reference": "ASTM E2500-25 §7.4" },
+      { "section": "Release", "requirement": "Release recommendation is conditional while protocols are unexecuted / gaps remain", "status": "present", "detail": "Recommendation is conditional on successful execution and closure of outstanding items.", "reference": "EU GMP Annex 15 §6" },
+      { "section": "Outstanding", "requirement": "Outstanding items carry the open [GAP] / [NEEDS SME REVIEW] markers", "status": "present", "detail": "10 outstanding items listed.", "reference": "GAMP 5 §D8" },
+      { "section": "Critical coverage", "requirement": "Untraced critical requirement called out as a release blocker", "status": "needs_sme_review", "detail": "URS-016 (Critical) is untraced — must be resolved and verified before the release decision is finalised.", "reference": "EU GMP Annex 15 §3.1" },
+      { "section": "Approval", "requirement": "Approval / signatory block attached", "status": "present", "detail": "Validation Lead and QA Approval blocks present.", "reference": "21 CFR Part 11" }
+    ],
+    "regulatory_notes": "The VSR appropriately makes a conditional release recommendation per EU GMP Annex 15 §6 while the protocols are unexecuted and one critical requirement (URS-016) is untraced. 21 CFR Part 11 governs the electronic signatures and audit trail on this report; the deferred control-system (DQ) and CSV scope remains to be qualified before unconditional release.",
+    "summary": { "present": 5, "missing": 0, "needs_sme_review": 1 }
+  }
+}

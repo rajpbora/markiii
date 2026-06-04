@@ -1,0 +1,15 @@
+{
+  "docId": "rtm",
+  "review": {
+    "docId": "rtm",
+    "required_items": [
+      { "section": "Completeness", "requirement": "Every URS requirement appears as a row", "status": "present", "detail": "16 rows — one per URS requirement.", "reference": "ASTM E2500-25 §7.2" },
+      { "section": "Linkage", "requirement": "Each row links the requirement to its verifying IQ/OQ/PQ test cases", "status": "present", "detail": "Phase columns populated from the test cases' urs_trace.", "reference": "GAMP 5 §D7.2" },
+      { "section": "Critical coverage", "requirement": "All critical requirements are traced", "status": "missing", "detail": "10 of 11 critical requirements traced — URS-016 (Critical) has no IQ/OQ/PQ coverage and must be addressed before execution.", "reference": "EU GMP Annex 15 §3.1" },
+      { "section": "Reserved columns", "requirement": "DQ and CSV columns reserved for the deferred branches", "status": "present", "detail": "DQ and CSV columns present and labelled deferred.", "reference": "GAMP 5 §3.4" },
+      { "section": "Status", "requirement": "Trace status set on every row", "status": "present", "detail": "Each row marked Traced / Not traced.", "reference": "ASTM E2500-25 §7.3" }
+    ],
+    "regulatory_notes": "The matrix is derived (not authored) and demonstrates traceability per GAMP 5 / ASTM E2500-25 / EU GMP Annex 15, but one critical requirement (URS-016) is currently untraced — a test case must be added before the qualification can complete. DQ and CSV are reserved; 21 CFR Part 11 and Annex 11 govern the deferred computerised-system traceability.",
+    "summary": { "present": 4, "missing": 1, "needs_sme_review": 0 }
+  }
+}

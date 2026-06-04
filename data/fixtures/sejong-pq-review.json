@@ -1,0 +1,16 @@
+{
+  "docId": "pq",
+  "review": {
+    "docId": "pq",
+    "required_items": [
+      { "section": "Structure", "requirement": "Objective, scope, prerequisite (OQ complete) and references present", "status": "present", "detail": "Prerequisite OQ stated; header sections populated.", "reference": "EU GMP Annex 15 §3.2" },
+      { "section": "Test script", "requirement": "Executable test cases verifying consistent product under production conditions", "status": "present", "detail": "10 test cases covering consecutive production batches.", "reference": "ASTM E2500-25 §7.3" },
+      { "section": "Acceptance criteria", "requirement": "Acceptance criteria tied to the product / USP specification", "status": "needs_sme_review", "detail": "All 10 test cases carry [GAP: …] markers for the site recipe and product-spec limits — the SME must supply tablet weight / hardness / friability / dissolution criteria before execution.", "reference": "21 CFR 211.165" },
+      { "section": "Traceability", "requirement": "Each test case traces to URS requirement IDs", "status": "present", "detail": "Every case carries a urs_trace.", "reference": "GAMP 5 §D7.2" },
+      { "section": "Execution", "requirement": "Execution columns left blank at draft", "status": "present", "detail": "Actual / P-F / By / Date are blank for execution.", "reference": "EU GMP Annex 15 §3.4" },
+      { "section": "Approval", "requirement": "Deviation log and pre/post approval blocks attached", "status": "present", "detail": "Deviation log + approval blocks present.", "reference": "EU GMP Annex 15 §3.3" }
+    ],
+    "regulatory_notes": "The PQ is structured to verify consistent product under production conditions per GAMP 5 / ASTM E2500-25 / EU GMP Annex 15, but its acceptance criteria depend on site recipe / product-spec values still flagged [GAP]; these must be confirmed by the SME before execution. 21 CFR Part 11 applies to the electronic batch / execution records and to the deferred CSV scope.",
+    "summary": { "present": 5, "missing": 0, "needs_sme_review": 1 }
+  }
+}
