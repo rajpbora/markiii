@@ -1,9 +1,18 @@
 import { NextResponse } from "next/server";
-import { routeActivity } from "@/lib/agents/router";
+import { routeActivity, type RequiredDoc } from "@/lib/agents/router";
 import { buildDag } from "@/lib/workflow/dag";
 import { deriveInitialState } from "@/lib/workflow/stateMachine";
-import { createRun, appendAudit, setRunEquipment } from "@/lib/db/queries";
+import {
+  createRun,
+  appendAudit,
+  setRunEquipment,
+  getDefaultOrgId,
+  getEquipmentRequirements,
+  upsertEquipmentRequirements,
+} from "@/lib/db/queries";
 import { getCurrentUser } from "@/lib/auth/currentUser";
+import { hasNebiusEnv } from "@/lib/clients/nebius";
+import { planRequiredDocuments, comingSoonDocs } from "@/lib/agents/requirementsPlanner";
 
 // Node runtime (the router reads data/rulebook.json from disk; fs needs Node).
 export const runtime = "nodejs";
@@ -33,6 +42,63 @@ export async function POST(req: Request) {
     return NextResponse.json({ matched: false, routing });
   }
 
+  // The label this run is about — the client's value wins, else the AI-extracted one.
+  const effectiveLabel =
+    equipmentLabel ?? routing.extractedEquipment?.label ?? null;
+
+  // Resolve the FULL required-document picture (Supabase-first → AI planner → rulebook
+  // deferred). We draft only the Core-6; the rest are surfaced as "Required · Coming
+  // soon" and skipped. Equipment knowledge is cached in Supabase, never in the repo.
+  const deferredFallback: RequiredDoc[] = routing.documents
+    .filter((d) => d.isDeferred)
+    .map((d) => ({
+      code: d.id,
+      name: d.name,
+      draftable: false,
+      rationale: "Modeled in the rulebook dependency graph; drafting deferred.",
+    }));
+
+  const equipmentType =
+    routing.extractedEquipment?.equipmentType ??
+    (effectiveLabel ? effectiveLabel.toLowerCase() : null);
+
+  let additionalRequired: RequiredDoc[] = [];
+  let requirementsSource: "cache" | "ai" | "fallback" = "fallback";
+  if (equipmentType) {
+    try {
+      const orgId = await getDefaultOrgId();
+      const cached = await getEquipmentRequirements(orgId, equipmentType);
+      if (cached && cached.requiredDocuments.length > 0) {
+        additionalRequired = comingSoonDocs(cached.requiredDocuments);
+        requirementsSource = "cache";
+      } else if (hasNebiusEnv()) {
+        const planned = await planRequiredDocuments(
+          equipmentType,
+          effectiveLabel ?? equipmentType,
+          text,
+        );
+        await upsertEquipmentRequirements({
+          orgId,
+          equipmentType,
+          displayLabel: effectiveLabel,
+          requiredDocuments: planned,
+          standards: routing.standards,
+          source: "ai",
+          createdBy: user?.userId ?? null,
+        }).catch(() => {});
+        additionalRequired = comingSoonDocs(planned);
+        requirementsSource = "ai";
+      }
+    } catch {
+      // Fall through to the rulebook deferred set.
+    }
+  }
+  if (additionalRequired.length === 0) {
+    additionalRequired = deferredFallback;
+    requirementsSource = "fallback";
+  }
+  routing.additionalRequired = additionalRequired;
+
   // Derive the DAG + initial workflow state from the matched doc set so the
   // client renders a server-computed source of truth (URS Active, rest Locked,
   // DQ/CSV deferred).
@@ -54,7 +120,7 @@ export async function POST(req: Request) {
   const runId = await createRun({
     activityKey: routing.activityKey ?? "unknown",
     intakeText: text,
-    equipmentLabel,
+    equipmentLabel: effectiveLabel,
     routing,
     workflowState: initialState,
   });
@@ -66,7 +132,13 @@ export async function POST(req: Request) {
     actor: "system",
     action: "route_activity",
     target: routing.activityKey ?? undefined,
-    detail: { matchedTriggers: routing.matchedTriggers },
+    detail: {
+      matchMethod: routing.matchMethod,
+      matchedTriggers: routing.matchedTriggers,
+      equipment: routing.extractedEquipment ?? effectiveLabel,
+      requirementsSource,
+      additionalRequiredCount: additionalRequired.length,
+    },
   });
 
   return NextResponse.json({

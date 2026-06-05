@@ -47,7 +47,7 @@ export default async function VerifyPage({
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <WorkflowRail documents={run.routing.documents} state={run.workflow_state} />
+        <WorkflowRail documents={run.routing.documents} additionalRequired={run.routing.additionalRequired} state={run.workflow_state} />
 
         <main className="flex-1 overflow-auto px-6 py-10">
           <div className="mx-auto max-w-[820px]">

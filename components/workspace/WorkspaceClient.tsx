@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Lock, Download } from "lucide-react";
-import type { RoutedDocument } from "@/lib/agents/router";
+import type { RoutedDocument, RequiredDoc } from "@/lib/agents/router";
 import type { WorkflowState } from "@/lib/workflow/stateMachine";
 import type { DocumentContent, GeneratedDocId } from "@/lib/schemas/document";
 import { GENERATED_DOC_ORDER } from "@/lib/schemas/document";
@@ -54,6 +54,7 @@ export function WorkspaceClient({
   runId,
   equipmentLabel,
   documents,
+  additionalRequired,
   initialState,
   initialDocs,
   initialAudit,
@@ -61,6 +62,7 @@ export function WorkspaceClient({
   runId: string;
   equipmentLabel: string;
   documents: RoutedDocument[];
+  additionalRequired?: RequiredDoc[];
   initialState: WorkflowState;
   initialDocs: InitialDoc[];
   initialAudit: AuditItem[];
@@ -424,6 +426,7 @@ export function WorkspaceClient({
       <div className="flex min-h-0 flex-1">
         <WorkflowRail
           documents={documents}
+          additionalRequired={additionalRequired}
           state={workflow}
           selected={selected}
           unlockingId={unlockingId}
