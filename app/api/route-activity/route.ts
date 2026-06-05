@@ -2,16 +2,22 @@ import { NextResponse } from "next/server";
 import { routeActivity } from "@/lib/agents/router";
 import { buildDag } from "@/lib/workflow/dag";
 import { deriveInitialState } from "@/lib/workflow/stateMachine";
-import { createRun, appendAudit } from "@/lib/db/queries";
+import { createRun, appendAudit, setRunEquipment } from "@/lib/db/queries";
+import { getCurrentUser } from "@/lib/auth/currentUser";
 
 // Node runtime (the router reads data/rulebook.json from disk; fs needs Node).
 export const runtime = "nodejs";
 
 export async function POST(req: Request) {
+  const user = await getCurrentUser();
   let text = "";
+  let equipmentId: string | null = null;
+  let equipmentLabel: string | null = null;
   try {
-    const body = (await req.json()) as { text?: unknown };
+    const body = (await req.json()) as { text?: unknown; equipmentId?: unknown; equipmentLabel?: unknown };
     text = typeof body.text === "string" ? body.text : "";
+    equipmentId = typeof body.equipmentId === "string" ? body.equipmentId : null;
+    equipmentLabel = typeof body.equipmentLabel === "string" ? body.equipmentLabel : null;
   } catch {
     return NextResponse.json(
       { error: "Expected a JSON body { text }" },
@@ -48,10 +54,14 @@ export async function POST(req: Request) {
   const runId = await createRun({
     activityKey: routing.activityKey ?? "unknown",
     intakeText: text,
-    equipmentLabel: null,
+    equipmentLabel,
     routing,
     workflowState: initialState,
   });
+  // Link this run to its parent equipment (the multi-equipment model) + owner.
+  if (equipmentId) {
+    await setRunEquipment(runId, equipmentId, user?.userId).catch(() => {});
+  }
   await appendAudit(runId, {
     actor: "system",
     action: "route_activity",

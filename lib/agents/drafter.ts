@@ -1,13 +1,13 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import type Anthropic from "@anthropic-ai/sdk";
-import { getAnthropic, hasAnthropicEnv, MODEL_DRAFT } from "../clients/anthropic";
+import { hasNebiusEnv, NEBIUS_MODEL_DRAFT, nebiusToolCall } from "../clients/nebius";
 import {
   EQUIPMENT_SPEC_FIELDS,
   type EquipmentSpec,
   type SourceRef,
 } from "../schemas/equipmentSpec";
 import { GAP_FIELDS } from "../schemas/gaps";
+import type { QualificationProfile } from "../schemas/qualificationProfile";
 import type { DocId } from "./rulebook.types";
 import {
   type GeneratedDocId,
@@ -37,7 +37,7 @@ import {
 // dependency chain (URS → IQ → OQ → PQ). Same shape as discoverer.ts: a forced
 // `emit_document` tool call under a hard wall-clock budget, validated on our side, with
 // a cached fixture write-through (live success) / read (no key or error) so the demo
-// runs offline (golden rule #7). Uses MODEL_DRAFT (opus).
+// runs offline (golden rule #7). Uses NEBIUS_MODEL_DRAFT.
 
 export interface DraftContext {
   spec: EquipmentSpec;
@@ -50,6 +50,12 @@ export interface DraftContext {
     pq?: QualificationProtocol;
     rtm?: RtmDocument;
   };
+  /**
+   * Per-equipment profile (lib/schemas/qualificationProfile.ts). When present, its
+   * spec_fields / gap_questions / iq_items / oq_items / pq_items drive the prompts;
+   * otherwise the hardcoded tablet-press defaults are used as fallback.
+   */
+  profile?: QualificationProfile;
 }
 
 const LIVE_BUDGET_MS = 90_000; // opus drafting is slower than extraction
@@ -59,10 +65,14 @@ const fixturePath = (docId: DraftableDocId) =>
 // ── Prompt building ────────────────────────────────────────────────────────────────
 
 /** A compact, brochure-cited dump of the spec — only the fields that are actually known. */
-function specBlock(spec: EquipmentSpec, refs: SourceRef[]): string {
+function specBlock(
+  spec: EquipmentSpec,
+  refs: SourceRef[],
+  profile?: QualificationProfile,
+): string {
   const refByField = new Map(refs.map((r) => [r.field, r]));
   const lines: string[] = [];
-  for (const f of EQUIPMENT_SPEC_FIELDS) {
+  for (const f of profile?.spec_fields ?? EQUIPMENT_SPEC_FIELDS) {
     const v = spec[f.key];
     if (v === null || v === undefined || v === "") continue;
     const ref = refByField.get(f.key);
@@ -73,9 +83,13 @@ function specBlock(spec: EquipmentSpec, refs: SourceRef[]): string {
 }
 
 /** Site/operational gap inputs this document consumes; empty/N-A surface as [GAP: …]. */
-function gapBlock(docId: DraftableDocId, gaps: DraftContext["gaps"]): string {
+function gapBlock(
+  docId: DraftableDocId,
+  gaps: DraftContext["gaps"],
+  profile?: QualificationProfile,
+): string {
   const lines: string[] = [];
-  for (const f of GAP_FIELDS) {
+  for (const f of profile?.gap_questions ?? GAP_FIELDS) {
     if (!f.consumedBy.includes(docId as DocId)) continue;
     const na = gaps.na[f.key];
     const ans = (gaps.answers[f.key] ?? "").trim();
@@ -170,7 +184,7 @@ The URS is the parent document. Emit discrete requirements, each tagged with: a 
 
 ${BASE_RULES}`,
     user: (ctx) =>
-      `Locked equipment spec (single source of truth):\n${specBlock(ctx.spec, ctx.sourceRefs)}\n\nSite & operational inputs:\n${gapBlock("urs", ctx.gaps)}\n\nDraft the URS now.`,
+      `Locked equipment spec (single source of truth):\n${specBlock(ctx.spec, ctx.sourceRefs, ctx.profile)}\n\nSite & operational inputs:\n${gapBlock("urs", ctx.gaps, ctx.profile)}\n\nDraft the URS now.`,
     build: (raw) => ({ kind: "urs", ...validateUrs(raw) }),
     editability: (content) =>
       content.kind === "urs" ? ursEditabilityMap(content) : [],
@@ -178,12 +192,12 @@ ${BASE_RULES}`,
   iq: {
     template: "IQ_V1",
     schema: buildIqJsonSchema,
-    system: () =>
-      `You are a validation engineer drafting an Installation Qualification (IQ) protocol per GAMP 5, ASTM E2500-25 and EU GMP Annex 15. The IQ is an EXECUTABLE TEST SCRIPT (a table of test cases), not prose. It verifies correct installation, utilities, documentation and components. Cover: ${IQ_TEST_ITEMS.join("; ")}. Each test case must have a clear method and an objective acceptance criterion, and trace to the URS requirements it verifies. Leave the execution columns blank.
+    system: (ctx) =>
+      `You are a validation engineer drafting an Installation Qualification (IQ) protocol per GAMP 5, ASTM E2500-25 and EU GMP Annex 15. The IQ is an EXECUTABLE TEST SCRIPT (a table of test cases), not prose. It verifies correct installation, utilities, documentation and components. Cover: ${(ctx.profile?.iq_items?.length ? ctx.profile.iq_items : IQ_TEST_ITEMS).join("; ")}. Each test case must have a clear method and an objective acceptance criterion, and trace to the URS requirements it verifies. Leave the execution columns blank.
 
 ${BASE_RULES}`,
     user: (ctx) =>
-      `Locked equipment spec:\n${specBlock(ctx.spec, ctx.sourceRefs)}\n\nSite & operational inputs:\n${gapBlock("iq", ctx.gaps)}${ursTraceBlock(ctx.upstream.urs)}\n\nDraft the IQ test script now.`,
+      `Locked equipment spec:\n${specBlock(ctx.spec, ctx.sourceRefs, ctx.profile)}\n\nSite & operational inputs:\n${gapBlock("iq", ctx.gaps, ctx.profile)}${ursTraceBlock(ctx.upstream.urs)}\n\nDraft the IQ test script now.`,
     build: (raw) => ({ kind: "protocol", ...validateProtocol("iq", raw) }),
     editability: (content) =>
       content.kind === "protocol" ? protocolEditabilityMap(content) : [],
@@ -191,12 +205,12 @@ ${BASE_RULES}`,
   oq: {
     template: "OQ_V1",
     schema: buildOqJsonSchema,
-    system: () =>
-      `You are a validation engineer drafting an Operational Qualification (OQ) protocol per GAMP 5, ASTM E2500-25 and EU GMP Annex 15. The OQ is an EXECUTABLE TEST SCRIPT verifying functionality across the full operating range, including limits. Prerequisite: IQ complete. Cover: ${OQ_TEST_ITEMS.join("; ")}. Challenge the documented ranges (turret speed min–max, pre/main compression across range, fill depth). Trace each case to the URS. Leave the execution columns blank.
+    system: (ctx) =>
+      `You are a validation engineer drafting an Operational Qualification (OQ) protocol per GAMP 5, ASTM E2500-25 and EU GMP Annex 15. The OQ is an EXECUTABLE TEST SCRIPT verifying functionality across the full operating range, including limits. Prerequisite: IQ complete. Cover: ${(ctx.profile?.oq_items?.length ? ctx.profile.oq_items : OQ_TEST_ITEMS).join("; ")}. Challenge the documented ranges (turret speed min–max, pre/main compression across range, fill depth). Trace each case to the URS. Leave the execution columns blank.
 
 ${BASE_RULES}`,
     user: (ctx) =>
-      `Locked equipment spec:\n${specBlock(ctx.spec, ctx.sourceRefs)}\n\nSite & operational inputs:\n${gapBlock("oq", ctx.gaps)}${ursTraceBlock(ctx.upstream.urs)}\n\nThe IQ has been drafted (prerequisite satisfied). Draft the OQ test script now.`,
+      `Locked equipment spec:\n${specBlock(ctx.spec, ctx.sourceRefs, ctx.profile)}\n\nSite & operational inputs:\n${gapBlock("oq", ctx.gaps, ctx.profile)}${ursTraceBlock(ctx.upstream.urs)}\n\nThe IQ has been drafted (prerequisite satisfied). Draft the OQ test script now.`,
     build: (raw) => ({ kind: "protocol", ...validateProtocol("oq", raw) }),
     editability: (content) =>
       content.kind === "protocol" ? protocolEditabilityMap(content) : [],
@@ -204,12 +218,12 @@ ${BASE_RULES}`,
   pq: {
     template: "PQ_V1",
     schema: buildPqJsonSchema,
-    system: () =>
-      `You are a validation engineer drafting a Performance Qualification (PQ) protocol per GAMP 5, ASTM E2500-25 and EU GMP Annex 15. The PQ is an EXECUTABLE TEST SCRIPT verifying the equipment consistently makes acceptable product under production conditions. Prerequisite: OQ complete. Cover: ${PQ_TEST_ITEMS.join("; ")}. Acceptance criteria are tied to the product spec / USP — when those values are [GAP: …] inputs, keep the marker. Trace each case to the URS. Leave the execution columns blank.
+    system: (ctx) =>
+      `You are a validation engineer drafting a Performance Qualification (PQ) protocol per GAMP 5, ASTM E2500-25 and EU GMP Annex 15. The PQ is an EXECUTABLE TEST SCRIPT verifying the equipment consistently makes acceptable product under production conditions. Prerequisite: OQ complete. Cover: ${(ctx.profile?.pq_items?.length ? ctx.profile.pq_items : PQ_TEST_ITEMS).join("; ")}. Acceptance criteria are tied to the product spec / USP — when those values are [GAP: …] inputs, keep the marker. Trace each case to the URS. Leave the execution columns blank.
 
 ${BASE_RULES}`,
     user: (ctx) =>
-      `Locked equipment spec:\n${specBlock(ctx.spec, ctx.sourceRefs)}\n\nSite & operational inputs (PQ recipe & acceptance criteria):\n${gapBlock("pq", ctx.gaps)}${ursTraceBlock(ctx.upstream.urs)}\n\nThe OQ has been drafted (prerequisite satisfied). Draft the PQ test script now.`,
+      `Locked equipment spec:\n${specBlock(ctx.spec, ctx.sourceRefs, ctx.profile)}\n\nSite & operational inputs (PQ recipe & acceptance criteria):\n${gapBlock("pq", ctx.gaps, ctx.profile)}${ursTraceBlock(ctx.upstream.urs)}\n\nThe OQ has been drafted (prerequisite satisfied). Draft the PQ test script now.`,
     build: (raw) => ({ kind: "protocol", ...validateProtocol("pq", raw) }),
     editability: (content) =>
       content.kind === "protocol" ? protocolEditabilityMap(content) : [],
@@ -256,40 +270,24 @@ async function writeDocFixture(doc: GeneratedDocument): Promise<void> {
 
 // ── Live drafting ───────────────────────────────────────────────────────────────────
 
-function findEmitInput(content: Anthropic.ContentBlock[]): unknown | null {
-  for (const block of content) {
-    if (block.type === "tool_use" && block.name === "emit_document") return block.input;
-  }
-  return null;
-}
-
 async function liveDraft(
   docId: DraftableDocId,
   ctx: DraftContext,
-  signal: AbortSignal,
 ): Promise<GeneratedDocument | null> {
   const cfg = DOC_CONFIG[docId];
-  const client = getAnthropic();
-  const tool: Anthropic.Tool = {
-    name: "emit_document",
-    description: "Return the structured document.",
-    input_schema: cfg.schema() as Anthropic.Tool.InputSchema,
-  };
 
-  const res = await client.messages.create(
-    {
-      model: MODEL_DRAFT,
-      max_tokens: 8192,
-      system: [{ type: "text", text: cfg.system(ctx), cache_control: { type: "ephemeral" } }],
-      tools: [tool],
-      tool_choice: { type: "tool", name: "emit_document" },
-      messages: [{ role: "user", content: cfg.user(ctx) }],
-    },
-    { signal },
-  );
+  // Forced single-tool call against Nebius (OpenAI-compatible). Returns the parsed
+  // JSON arguments directly; throws on timeout / missing tool call / bad JSON, which
+  // generateDocumentDraft catches and falls back to the fixture.
+  const emitted = await nebiusToolCall({
+    model: NEBIUS_MODEL_DRAFT,
+    system: cfg.system(ctx),
+    user: cfg.user(ctx),
+    toolName: "emit_document",
+    parameters: cfg.schema() as Record<string, unknown>,
+    timeoutMs: LIVE_BUDGET_MS,
+  });
 
-  const emitted = findEmitInput(res.content);
-  if (!emitted) return null;
   const content = cfg.build(emitted);
   const doc: GeneratedDocument = {
     docId,
@@ -303,7 +301,7 @@ async function liveDraft(
 
 /** Lightweight provenance for the audit log (M7) — model + prompt size for the draft. */
 export interface DraftMeta {
-  model: string; // MODEL_DRAFT when live; "fixture" when read from cache
+  model: string; // NEBIUS_MODEL_DRAFT when live; "fixture" when read from cache
   promptChars: number; // size of the rendered user prompt (input provenance)
 }
 
@@ -320,21 +318,17 @@ export async function generateDocumentDraft(
 ): Promise<DraftResult> {
   const promptChars = DOC_CONFIG[docId].user(ctx).length;
 
-  if (!hasAnthropicEnv()) {
+  if (!hasNebiusEnv()) {
     const fx = await loadDocFixture(docId);
     if (fx) return { ...fx, meta: { model: "fixture", promptChars } };
     throw new Error(`generateDocumentDraft: no API key and no fixture for "${docId}".`);
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), LIVE_BUDGET_MS);
   try {
-    const live = await liveDraft(docId, ctx, controller.signal);
-    if (live) return { ...live, meta: { model: MODEL_DRAFT, promptChars } };
+    const live = await liveDraft(docId, ctx);
+    if (live) return { ...live, meta: { model: NEBIUS_MODEL_DRAFT, promptChars } };
   } catch {
-    // aborted / network / parse error — fall through to the fixture
-  } finally {
-    clearTimeout(timer);
+    // timeout / network / parse error — fall through to the fixture
   }
 
   const fx = await loadDocFixture(docId);

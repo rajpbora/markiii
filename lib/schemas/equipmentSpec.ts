@@ -10,35 +10,17 @@
 /** A spec value is a string, a number, or null when unknown / not yet supplied. */
 export type SpecValue = string | number | null;
 
-/** The flat spec object — keys exactly as in playbook §5. */
-export interface EquipmentSpec {
-  manufacturer: SpecValue;
-  model: SpecValue;
-  series: SpecValue;
-  distributor: SpecValue;
-  stations: SpecValue;
-  tooling_type: SpecValue;
-  compression_pre_kN: SpecValue;
-  compression_main_kN: SpecValue;
-  max_tablet_diameter_mm: SpecValue;
-  max_tablet_thickness_mm: SpecValue;
-  max_fill_depth_mm: SpecValue;
-  max_output_tph: SpecValue;
-  hmi: SpecValue;
-  automatic_weight_control: SpecValue;
-  dust_containment: SpecValue;
-  lubrication: SpecValue;
-  safety_features: SpecValue;
-  dimensions_LxWxH_mm: SpecValue;
-  weight_kg: SpecValue;
-  electrical_supply: SpecValue;
-  compressed_air: SpecValue;
-  exhaust: SpecValue;
-  product_contact_material: SpecValue;
-  certifications: SpecValue;
-}
+/**
+ * The flat spec object. As of the multi-equipment refactor the field SET is no
+ * longer fixed to a tablet press — it is supplied per equipment by the LLM
+ * `QualificationProfile` (lib/schemas/qualificationProfile.ts). So the spec is a
+ * dynamic map keyed by whatever fields that profile declares. EQUIPMENT_SPEC_FIELDS
+ * below is the DEFAULT/fallback field list (the original tablet-press set) used
+ * when no profile is present, so existing callers keep working unchanged.
+ */
+export type EquipmentSpec = Record<string, SpecValue>;
 
-export type SpecFieldKey = keyof EquipmentSpec;
+export type SpecFieldKey = string;
 
 /** Per-field provenance — playbook models this as a parallel array. */
 export interface SourceRef {
@@ -63,7 +45,7 @@ export interface Disambiguation {
  */
 export type SpecFieldStatus = "extracted" | "confirmed" | "edited" | "unknown";
 
-export type SpecFieldStatusMap = Record<SpecFieldKey, SpecFieldStatus>;
+export type SpecFieldStatusMap = Record<string, SpecFieldStatus>;
 
 /** The full payload persisted per run (draft, then locked). */
 export interface SpecPayload {
@@ -77,17 +59,10 @@ export interface SpecPayload {
 export const NEEDS_SME_REVIEW = "[NEEDS SME REVIEW]";
 
 // ── Field metadata: order + grouping (groups map to URS sections) ──────────────
-export type SpecGroup =
-  | "identification"
-  | "tooling"
-  | "compression"
-  | "capacity"
-  | "controls"
-  | "safety"
-  | "utilities"
-  | "materials"
-  | "dimensions"
-  | "certifications";
+// Groups are free-form strings so a profile can introduce equipment-specific
+// sections. The known/default groups have friendly labels in SPEC_GROUP_LABELS;
+// anything else falls back to the group key via specGroupLabel().
+export type SpecGroup = string;
 
 export interface SpecFieldMeta {
   key: SpecFieldKey;
@@ -97,7 +72,7 @@ export interface SpecFieldMeta {
   unit?: string;
 }
 
-export const SPEC_GROUP_LABELS: Record<SpecGroup, string> = {
+export const SPEC_GROUP_LABELS: Record<string, string> = {
   identification: "Identification",
   tooling: "Turret & tooling",
   compression: "Compression force",
@@ -109,6 +84,15 @@ export const SPEC_GROUP_LABELS: Record<SpecGroup, string> = {
   dimensions: "Dimensions & weight",
   certifications: "Regulatory & certifications",
 };
+
+/** Friendly label for a group, falling back to a title-cased key for dynamic groups. */
+export function specGroupLabel(group: string): string {
+  if (SPEC_GROUP_LABELS[group]) return SPEC_GROUP_LABELS[group];
+  return group
+    .split(/[_\s]+/)
+    .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w))
+    .join(" ");
+}
 
 /** Ordered field list — the spine the UI grid and JSON schema both derive from. */
 export const EQUIPMENT_SPEC_FIELDS: SpecFieldMeta[] = [
@@ -142,9 +126,9 @@ const FIELD_KEYS: SpecFieldKey[] = EQUIPMENT_SPEC_FIELDS.map((f) => f.key);
 const FIELD_KEY_SET = new Set<string>(FIELD_KEYS);
 
 /** Empty spec with every field null — the floor the validator builds onto. */
-export function emptySpec(): EquipmentSpec {
-  const spec = {} as EquipmentSpec;
-  for (const k of FIELD_KEYS) spec[k] = null;
+export function emptySpec(fields: SpecFieldMeta[] = EQUIPMENT_SPEC_FIELDS): EquipmentSpec {
+  const spec: EquipmentSpec = {};
+  for (const f of fields) spec[f.key] = null;
   return spec;
 }
 
@@ -153,9 +137,10 @@ export function emptySpec(): EquipmentSpec {
 // by validateEquipmentSpec). Numeric fields are typed number, the rest string; all
 // optional so the model omits — rather than fabricates — anything the brochure
 // doesn't state. source_refs carries provenance; disambiguation lets it ask first.
-function buildSpecJsonSchema() {
+export function buildSpecJsonSchema(fields: SpecFieldMeta[] = EQUIPMENT_SPEC_FIELDS) {
   const properties: Record<string, unknown> = {};
-  for (const f of EQUIPMENT_SPEC_FIELDS) {
+  const keys = fields.map((f) => f.key);
+  for (const f of fields) {
     properties[f.key] = {
       type: f.kind === "number" ? "number" : "string",
       description:
@@ -173,7 +158,7 @@ function buildSpecJsonSchema() {
         items: {
           type: "object",
           properties: {
-            field: { type: "string", enum: FIELD_KEYS },
+            field: { type: "string", enum: keys },
             brochure_url: { type: "string" },
             page: { type: "string" },
           },
@@ -183,7 +168,7 @@ function buildSpecJsonSchema() {
       disambiguation: {
         type: "object",
         description:
-          "Set ONLY when the model/config is ambiguous (e.g. which GRC model, station count, tooling). Ask one targeted question instead of guessing.",
+          "Set ONLY when the equipment model/configuration is ambiguous (e.g. which model variant, capacity, options). Ask one targeted question instead of guessing.",
         properties: {
           question: { type: "string" },
           options: { type: "array", items: { type: "string" } },
@@ -215,13 +200,17 @@ function coerceValue(raw: unknown, kind: "text" | "number"): SpecValue {
  * whitelist keys, coerce types, keep only source_refs that point at real fields.
  * Tolerant by design — extraction output is never trusted verbatim.
  */
-export function validateEquipmentSpec(raw: unknown): SpecPayload {
+export function validateEquipmentSpec(
+  raw: unknown,
+  fields: SpecFieldMeta[] = EQUIPMENT_SPEC_FIELDS,
+): SpecPayload {
   const obj = isObject(raw) ? raw : {};
   // Some callers nest the spec under `spec` (the fixture does); accept both shapes.
   const flat = isObject(obj.spec) ? (obj.spec as Record<string, unknown>) : obj;
+  const keySet = new Set<string>(fields.map((f) => f.key));
 
-  const spec = emptySpec();
-  for (const f of EQUIPMENT_SPEC_FIELDS) {
+  const spec = emptySpec(fields);
+  for (const f of fields) {
     if (f.key in flat) spec[f.key] = coerceValue(flat[f.key], f.kind);
   }
 
@@ -230,7 +219,7 @@ export function validateEquipmentSpec(raw: unknown): SpecPayload {
   for (const r of rawRefs) {
     if (!isObject(r)) continue;
     const field = String(r.field ?? "");
-    if (!FIELD_KEY_SET.has(field)) continue;
+    if (!keySet.has(field)) continue;
     if (typeof r.brochure_url !== "string" || !r.brochure_url) continue;
     source_refs.push({
       field: field as SpecFieldKey,
@@ -261,10 +250,13 @@ export function validateEquipmentSpec(raw: unknown): SpecPayload {
 }
 
 /** Derive the initial per-field status overlay from an extracted payload. */
-export function deriveFieldStatus(payload: SpecPayload): SpecFieldStatusMap {
+export function deriveFieldStatus(
+  payload: SpecPayload,
+  fields: SpecFieldMeta[] = EQUIPMENT_SPEC_FIELDS,
+): SpecFieldStatusMap {
   const cited = new Set(payload.source_refs.map((r) => r.field));
   const status = {} as SpecFieldStatusMap;
-  for (const f of EQUIPMENT_SPEC_FIELDS) {
+  for (const f of fields) {
     const v = payload.spec[f.key];
     if (v === null) status[f.key] = "unknown";
     else status[f.key] = cited.has(f.key) ? "extracted" : "edited";

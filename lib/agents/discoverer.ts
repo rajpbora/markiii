@@ -2,7 +2,9 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type Anthropic from "@anthropic-ai/sdk";
 import { getAnthropic, hasAnthropicEnv, MODEL_FAST } from "../clients/anthropic";
+import { hasNebiusEnv, NEBIUS_MODEL_FAST, nebiusToolCall } from "../clients/nebius";
 import {
+  deriveFieldStatus,
   EQUIPMENT_SPEC_JSON_SCHEMA,
   validateEquipmentSpec,
   type SpecPayload,
@@ -25,6 +27,12 @@ export interface DiscoverInput {
   manufacturer?: string;
   model?: string; // a resolved model (e.g. after a disambiguation answer)
   freeText?: string; // the original intake text
+  /**
+   * Text of an uploaded brochure/manual (PDF or Markdown, already parsed). When
+   * present we extract the spec from THIS text via Nebius — no Anthropic, no
+   * web_search — instead of searching the web.
+   */
+  uploadedText?: string;
 }
 
 export interface DiscoverResult extends SpecPayload {
@@ -64,6 +72,40 @@ Rules:
 - Record a source_ref (field, brochure_url, page) for every field you fill.
 - If the specific model/config is ambiguous (e.g. which GRC model, station count, or tooling type), DO NOT pick one — instead populate the "disambiguation" field with one targeted question and the candidate options.
 - When you have searched and read the datasheet, call the extract_spec tool exactly once with your findings.`;
+
+// Extraction from an UPLOADED datasheet (no web search): the model reads only the
+// supplied text and fills the same EquipmentSpec schema, citing page/section.
+const UPLOAD_SYSTEM = `You are a regulatory equipment-qualification assistant. Extract the equipment specifications ONLY from the provided datasheet/manual text below.
+
+Rules:
+- Use ONLY the supplied text. Do NOT search the web or use outside knowledge.
+- Extract values ONLY when the text states them. NEVER guess or fabricate a spec. Omit any field the text does not state.
+- For every field you fill, record a source_ref citing the page or section it came from (use the document name/URL if present, otherwise "uploaded brochure").
+- If the specific model/config is ambiguous from the text, populate "disambiguation" with one targeted question and the candidate options instead of guessing.
+- Call the extract_spec tool exactly once with your findings.`;
+
+// Keep the uploaded text within the FAST model's context window.
+const UPLOAD_TEXT_LIMIT = 40_000;
+
+/** Extract the spec from already-parsed uploaded brochure text via Nebius (no web_search). */
+async function extractFromUploadedText(uploadedText: string): Promise<DiscoverResult | null> {
+  const text = uploadedText.slice(0, UPLOAD_TEXT_LIMIT);
+  const args = await nebiusToolCall({
+    model: NEBIUS_MODEL_FAST,
+    system: UPLOAD_SYSTEM,
+    user: `Datasheet / manual text:\n\n${text}`,
+    toolName: "extract_spec",
+    parameters: EQUIPMENT_SPEC_JSON_SCHEMA as Record<string, unknown>,
+    timeoutMs: LIVE_BUDGET_MS,
+  });
+  const payload = validateEquipmentSpec(args);
+  const field_status = deriveFieldStatus(payload);
+  const withStatus: SpecPayload = { ...payload, field_status };
+  if (!payload.disambiguation) {
+    await writeFixture(withStatus).catch(() => {});
+  }
+  return { ...withStatus, source: "live" };
+}
 
 const EXTRACT_TOOL: Anthropic.Tool = {
   name: "extract_spec",
@@ -149,6 +191,18 @@ async function liveDiscover(
  * so the demo always completes the gate.
  */
 export async function discoverSpec(input: DiscoverInput): Promise<DiscoverResult> {
+  // Uploaded-brochure path: extract from THAT text via Nebius — no web_search.
+  const uploaded = input.uploadedText?.trim();
+  if (uploaded && hasNebiusEnv()) {
+    try {
+      const result = await extractFromUploadedText(uploaded);
+      if (result) return result;
+    } catch {
+      // parse / timeout error — fall through to the fixture
+    }
+    return { ...(await loadFixture()), source: "fixture" };
+  }
+
   if (!hasAnthropicEnv()) {
     return { ...(await loadFixture()), source: "fixture" };
   }

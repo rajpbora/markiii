@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -30,6 +30,18 @@ export default function IntakePage() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<RouteResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [equipmentId, setEquipmentId] = useState<string | null>(null);
+  const [equipmentLabel, setEquipmentLabel] = useState<string | null>(null);
+  const [brochure, setBrochure] = useState<File | null>(null);
+
+  // Read the equipment this intake belongs to (set when arriving from the dashboard).
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setEquipmentId(params.get("equipmentId"));
+    const label = params.get("equipmentLabel");
+    setEquipmentLabel(label);
+    if (label) setText(`We just received a ${label} and need to qualify it.`);
+  }, []);
 
   async function submit() {
     setLoading(true);
@@ -38,7 +50,7 @@ export default function IntakePage() {
       const res = await fetch("/api/route-activity", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text, equipmentId, equipmentLabel }),
       });
       const data = (await res.json()) as RouteResponse;
       if (!res.ok) {
@@ -48,9 +60,24 @@ export default function IntakePage() {
         setError("No matching activity in the rulebook for that input.");
         setResult(null);
       } else {
-        // The run is the source of truth from here on — carry it to the SME gate.
         setResult(data);
         if (data.runId) {
+          // If a brochure was attached, upload + parse it now and stash the text so
+          // the verify step extracts from it (skipping web_search).
+          if (brochure) {
+            try {
+              const form = new FormData();
+              form.append("runId", data.runId);
+              form.append("file", brochure);
+              const up = await fetch("/api/upload-brochure", { method: "POST", body: form });
+              const upData = await up.json();
+              if (up.ok && upData.text) {
+                window.sessionStorage.setItem(`qf-brochure-text-${data.runId}`, upData.text);
+              }
+            } catch {
+              // Non-fatal: fall back to web_search discovery.
+            }
+          }
           router.push(`/verify?run=${data.runId}`);
           return; // keep the spinner up through navigation
         }
@@ -109,6 +136,24 @@ export default function IntakePage() {
               className="mt-2"
               rows={3}
             />
+
+            <div className="mt-5">
+              <label htmlFor="brochure" className="ui-micro block text-ink-muted">
+                Have the brochure or manual? Upload it (PDF or Markdown) to skip web search.
+              </label>
+              <input
+                id="brochure"
+                type="file"
+                accept=".pdf,.md,.markdown,.txt,application/pdf,text/markdown,text/plain"
+                onChange={(e) => setBrochure(e.target.files?.[0] ?? null)}
+                className="ui-body mt-2 block text-ink-secondary"
+              />
+              {brochure && (
+                <span className="mono-id mt-1 block text-ink-muted">
+                  attached: {brochure.name} — specs will be extracted from this file
+                </span>
+              )}
+            </div>
 
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <Button onClick={submit} disabled={loading || !text.trim()}>

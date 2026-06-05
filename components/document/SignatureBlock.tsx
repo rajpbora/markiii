@@ -1,12 +1,16 @@
 "use client";
 
 import { PenLine, CircleCheckBig } from "lucide-react";
-import type { SignatureRecord } from "@/lib/workflow/stateMachine";
+import type {
+  CollectedSignature,
+  RequiredApprover,
+} from "@/lib/workflow/stateMachine";
 import { cn } from "@/lib/utils";
 
 // The in-document Approve & Sign block (design-guidelines §7.4). Awaiting: teal outline +
-// pen, "Sign here". Signed: green outline + check, shows signer · role · timestamp
-// (mono). This is the per-document signature GATE — signing it advances the workflow.
+// pen, "Sign here". Signed: green outline + check, lists each approver · role · timestamp
+// (mono). This is the per-document signature GATE — under all-must-sign, the doc advances
+// only once EVERY required approver has signed.
 
 function formatTs(iso: string): string {
   try {
@@ -24,16 +28,21 @@ function formatTs(iso: string): string {
 
 export function SignatureBlock({
   role,
-  signature,
+  signatures,
+  requiredApprovers,
   onSign,
   signing,
 }: {
   role: string;
-  signature: SignatureRecord | null;
+  signatures: CollectedSignature[];
+  requiredApprovers?: RequiredApprover[];
   onSign?: () => void;
   signing?: boolean;
 }) {
-  const signed = Boolean(signature);
+  const total = requiredApprovers?.length ?? 0;
+  const fullySigned = total > 0 && signatures.length >= total;
+  // With no roster yet, fall back to "any signature = approved" so the block still reads.
+  const signed = total > 0 ? fullySigned : signatures.length > 0;
 
   return (
     <div
@@ -59,16 +68,22 @@ export function SignatureBlock({
       <div className="min-w-0 flex-1">
         <div className="mono-id text-ink-muted">
           {signed ? "Approved" : "Pending approval"} · {role}
+          {total > 0 && (
+            <> · {signatures.length} of {total} signed</>
+          )}
         </div>
-        {signed && signature ? (
-          <>
-            <div className="mt-0.5 text-[13.5px] text-ink">
-              <span className="font-semibold">{signature.signer.name}</span> — signed
-            </div>
-            <div className="mono-id mt-0.5 text-ink-muted">
-              {formatTs(signature.signedAt)}
-            </div>
-          </>
+        {signatures.length > 0 ? (
+          <ul className="mt-0.5 flex flex-col gap-0.5">
+            {signatures.map((s) => (
+              <li key={s.userId} className="text-[13.5px] text-ink">
+                <span className="font-semibold">{s.name}</span>
+                <span className="text-ink-secondary"> — {s.role}</span>
+                <span className="mono-id ml-2 text-ink-muted">
+                  {formatTs(s.signedAt)}
+                </span>
+              </li>
+            ))}
+          </ul>
         ) : (
           <div className="mt-0.5 text-[13.5px] text-ink-secondary">
             Awaiting signature to advance the workflow

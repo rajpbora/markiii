@@ -13,6 +13,10 @@ import type {
 } from "../schemas/document";
 import type { FieldEditabilityMap } from "../schemas/fieldEditability";
 import type { ComplianceReview } from "../schemas/compliance";
+import {
+  validateQualificationProfile,
+  type QualificationProfile,
+} from "../schemas/qualificationProfile";
 
 // Server-side persistence layer (golden rule: Supabase run-id is the source of
 // truth across wizard steps). Centralizes all DB access so routes stay thin and
@@ -484,17 +488,22 @@ interface InsertSignatureInput {
 export async function insertSignature(
   runId: string,
   input: InsertSignatureInput,
-): Promise<void> {
+): Promise<string> {
   const db = getServerClient();
-  const { error } = await db.from("signatures").insert({
-    run_id: runId,
-    doc_id: input.docId,
-    signer_name: input.signerName,
-    signer_role: input.signerRole,
-    content_hash: input.contentHash,
-    activated: input.activated,
-  });
+  const { data, error } = await db
+    .from("signatures")
+    .insert({
+      run_id: runId,
+      doc_id: input.docId,
+      signer_name: input.signerName,
+      signer_role: input.signerRole,
+      content_hash: input.contentHash,
+      activated: input.activated,
+    })
+    .select("id")
+    .single();
   if (error) throw new Error(`insertSignature: ${error.message}`);
+  return data.id as string;
 }
 
 export async function getSignatures(runId: string): Promise<SignatureRow[]> {
@@ -625,4 +634,374 @@ export function specLockGate(spec: SpecRow | null, runId: string): SpecRow {
  */
 export async function assertSpecLocked(runId: string): Promise<SpecRow> {
   return specLockGate(await getSpec(runId), runId);
+}
+
+// ── Org (M8 multi-tenant scaffold) ──────────────────────────────────────────────────
+// Single-org demo: one row in `org`. Everything (equipment, profiles) hangs off it.
+
+/** The demo's single org id — used to default equipment.org_id when not supplied. */
+export async function getDefaultOrgId(): Promise<string> {
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("org")
+    .select("id")
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(`getDefaultOrgId: ${error.message}`);
+  if (!data) throw new Error("getDefaultOrgId: no org row found — seed the org table.");
+  return (data as { id: string }).id;
+}
+
+// ── Org users (for the approver picker) ──────────────────────────────────────────────
+export interface OrgUser {
+  id: string;
+  full_name: string;
+  role: string;
+}
+
+/** All provisioned members of the org — used to assign document approvers. */
+export async function getOrgUsers(): Promise<OrgUser[]> {
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("profiles")
+    .select("id, full_name, role")
+    .order("full_name", { ascending: true });
+  if (error) throw new Error(`getOrgUsers: ${error.message}`);
+  return ((data ?? []) as Record<string, unknown>[]).map((u) => ({
+    id: u.id as string,
+    full_name: (u.full_name as string) || "",
+    role: (u.role as string) || "SME",
+  }));
+}
+
+// ── Equipment (M8 multi-equipment) ───────────────────────────────────────────────────
+// A piece of equipment owned by the org. Runs attach to an equipment via runs.equipment_id;
+// each equipment surfaces its latest run for the dashboard.
+
+export interface EquipmentRow {
+  id: string;
+  label: string;
+  equipment_type: string | null;
+  status: string;
+  created_at: string;
+  run_id?: string;
+}
+
+interface CreateEquipmentInput {
+  orgId?: string;
+  createdBy: string;
+  label: string;
+  equipmentType?: string;
+}
+
+/** Insert a piece of equipment (defaults to the single org) and return its id. */
+export async function createEquipment(
+  input: CreateEquipmentInput,
+): Promise<{ id: string }> {
+  const db = getServerClient();
+  const orgId = input.orgId ?? (await getDefaultOrgId());
+  const { data, error } = await db
+    .from("equipment")
+    .insert({
+      org_id: orgId,
+      created_by: input.createdBy,
+      label: input.label,
+      equipment_type: input.equipmentType ?? null,
+    })
+    .select("id")
+    .single();
+  if (error) throw new Error(`createEquipment: ${error.message}`);
+  return { id: (data as { id: string }).id };
+}
+
+/**
+ * List the org's equipment (single-org demo: all of it), newest first, each stitched to
+ * its latest run id (if any). Two queries + an in-memory join keeps it portable.
+ */
+export async function getMyEquipment(_userId: string): Promise<EquipmentRow[]> {
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("equipment")
+    .select("id, label, equipment_type, status, created_at")
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(`getMyEquipment: ${error.message}`);
+  const rows = (data ?? []) as Record<string, unknown>[];
+  if (rows.length === 0) return [];
+
+  const ids = rows.map((r) => r.id as string);
+  const runsRes = await db
+    .from("runs")
+    .select("id, equipment_id, created_at")
+    .in("equipment_id", ids)
+    .order("created_at", { ascending: false });
+  if (runsRes.error) throw new Error(`getMyEquipment(runs): ${runsRes.error.message}`);
+
+  // First run per equipment is the newest (ordered desc above).
+  const latestRun = new Map<string, string>();
+  for (const r of (runsRes.data ?? []) as Record<string, unknown>[]) {
+    const eqId = r.equipment_id as string;
+    if (!latestRun.has(eqId)) latestRun.set(eqId, r.id as string);
+  }
+
+  return rows.map((r) => ({
+    id: r.id as string,
+    label: r.label as string,
+    equipment_type: (r.equipment_type ?? null) as string | null,
+    status: (r.status as string) ?? "active",
+    created_at: r.created_at as string,
+    run_id: latestRun.get(r.id as string),
+  }));
+}
+
+/** Attach a run to a piece of equipment (and stamp its creator). */
+export async function setRunEquipment(
+  runId: string,
+  equipmentId: string,
+  createdBy?: string,
+): Promise<void> {
+  const db = getServerClient();
+  const update: Record<string, unknown> = { equipment_id: equipmentId };
+  if (createdBy) update.created_by = createdBy;
+  const { error } = await db.from("runs").update(update).eq("id", runId);
+  if (error) throw new Error(`setRunEquipment: ${error.message}`);
+}
+
+// ── Qualification profile (M8 equipment generalization) ───────────────────────────────
+// One profile per run — the LLM-inferred spec fields / gap questions / test-item lists for
+// THIS equipment. Validated on read (never trust persisted LLM output verbatim).
+
+export async function getQualificationProfile(
+  runId: string,
+): Promise<QualificationProfile | null> {
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("qualification_profiles")
+    .select("profile")
+    .eq("run_id", runId)
+    .maybeSingle();
+  if (error) throw new Error(`getQualificationProfile: ${error.message}`);
+  if (!data) return null;
+  return validateQualificationProfile((data as { profile: unknown }).profile);
+}
+
+export async function upsertQualificationProfile(
+  runId: string,
+  profile: QualificationProfile,
+  equipmentType: string,
+  source: string,
+  generatedBy?: string,
+): Promise<void> {
+  const db = getServerClient();
+  const { error } = await db.from("qualification_profiles").upsert(
+    {
+      run_id: runId,
+      profile,
+      equipment_type: equipmentType,
+      source,
+      generated_by: generatedBy ?? null,
+    },
+    { onConflict: "run_id" },
+  );
+  if (error) throw new Error(`upsertQualificationProfile: ${error.message}`);
+}
+
+// ── Document approvers (M8 multi-approver / all-must-sign) ─────────────────────────────
+// The roster of people who must each sign a document before it advances. Mirrors the
+// state machine's RequiredApprover[] in the DB so routing survives reloads. signed_at /
+// signature_id are filled when an approver actually signs (linking to the immutable ledger).
+
+export interface ApproverRow {
+  id: string;
+  run_id: string;
+  doc_id: string;
+  approver_id: string;
+  full_name: string | null;
+  role: string | null;
+  signed_at: string | null;
+}
+
+interface AssignApproverInput {
+  userId: string;
+  name: string;
+  role: string;
+}
+
+/**
+ * Replace the (unsigned) approver roster for a document. Already-signed rows are
+ * preserved so the ledger linkage (signature_id) survives a re-assign. Returns the
+ * resulting joined rows.
+ */
+export async function assignApprovers(
+  runId: string,
+  docId: string,
+  approvers: AssignApproverInput[],
+  assignedBy?: string,
+): Promise<ApproverRow[]> {
+  const db = getServerClient();
+
+  // Drop only the unsigned rows; signed approvers stay (ledger-linked).
+  const del = await db
+    .from("document_approvers")
+    .delete()
+    .eq("run_id", runId)
+    .eq("doc_id", docId)
+    .is("signed_at", null);
+  if (del.error) throw new Error(`assignApprovers(delete): ${del.error.message}`);
+
+  // Which approvers already have a (possibly signed) row? Skip re-inserting those.
+  const existingRes = await db
+    .from("document_approvers")
+    .select("approver_id")
+    .eq("run_id", runId)
+    .eq("doc_id", docId);
+  if (existingRes.error) {
+    throw new Error(`assignApprovers(existing): ${existingRes.error.message}`);
+  }
+  const have = new Set(
+    ((existingRes.data ?? []) as Record<string, unknown>[]).map(
+      (r) => r.approver_id as string,
+    ),
+  );
+
+  const toInsert = approvers
+    .filter((a) => !have.has(a.userId))
+    .map((a) => ({
+      run_id: runId,
+      doc_id: docId,
+      approver_id: a.userId,
+      assigned_by: assignedBy ?? null,
+    }));
+  if (toInsert.length > 0) {
+    const { error } = await db
+      .from("document_approvers")
+      .upsert(toInsert, { onConflict: "run_id,doc_id,approver_id" });
+    if (error) throw new Error(`assignApprovers(insert): ${error.message}`);
+  }
+
+  return getDocumentApprovers(runId, docId);
+}
+
+/** The approver roster for a run (optionally one doc), joined to profiles for name/role. */
+export async function getDocumentApprovers(
+  runId: string,
+  docId?: string,
+): Promise<ApproverRow[]> {
+  const db = getServerClient();
+  let q = db
+    .from("document_approvers")
+    .select("id, run_id, doc_id, approver_id, signed_at, profiles(full_name, role)")
+    .eq("run_id", runId);
+  if (docId) q = q.eq("doc_id", docId);
+  const { data, error } = await q;
+  if (error) throw new Error(`getDocumentApprovers: ${error.message}`);
+  return ((data ?? []) as Record<string, unknown>[]).map((d) => {
+    const prof = (d.profiles ?? null) as
+      | { full_name?: string | null; role?: string | null }
+      | null;
+    return {
+      id: d.id as string,
+      run_id: d.run_id as string,
+      doc_id: d.doc_id as string,
+      approver_id: d.approver_id as string,
+      full_name: (prof?.full_name ?? null) as string | null,
+      role: (prof?.role ?? null) as string | null,
+      signed_at: (d.signed_at ?? null) as string | null,
+    };
+  });
+}
+
+/** Stamp an approver's row as signed and link it to the immutable signature ledger entry. */
+export async function recordApproverSignature(
+  runId: string,
+  docId: string,
+  approverId: string,
+  signatureId: string,
+): Promise<void> {
+  const db = getServerClient();
+  const { error } = await db
+    .from("document_approvers")
+    .update({ signed_at: new Date().toISOString(), signature_id: signatureId })
+    .eq("run_id", runId)
+    .eq("doc_id", docId)
+    .eq("approver_id", approverId);
+  if (error) throw new Error(`recordApproverSignature: ${error.message}`);
+}
+
+/** True when a doc has ≥1 assigned approver and every one of them has signed. */
+export async function allApproversSigned(
+  runId: string,
+  docId: string,
+): Promise<boolean> {
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("document_approvers")
+    .select("signed_at")
+    .eq("run_id", runId)
+    .eq("doc_id", docId);
+  if (error) throw new Error(`allApproversSigned: ${error.message}`);
+  const rows = (data ?? []) as Record<string, unknown>[];
+  if (rows.length === 0) return false;
+  return rows.every((r) => r.signed_at != null);
+}
+
+// ── "Awaiting my signature" inbox (M8 multi-user) ─────────────────────────────────────
+// The cross-run queue a logged-in approver sees: every document assigned to them that they
+// have not yet signed, surfaced with its equipment label for context.
+
+export interface AwaitingRow {
+  run_id: string;
+  doc_id: string;
+  equipment_label: string;
+}
+
+export async function getAwaitingMySignature(
+  userId: string,
+): Promise<AwaitingRow[]> {
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("document_approvers")
+    .select("run_id, doc_id, runs(equipment_label, equipment(label))")
+    .eq("approver_id", userId)
+    .is("signed_at", null);
+  if (error) throw new Error(`getAwaitingMySignature: ${error.message}`);
+  return ((data ?? []) as Record<string, unknown>[]).map((d) => {
+    const run = (d.runs ?? null) as
+      | { equipment_label?: string | null; equipment?: { label?: string | null } | null }
+      | null;
+    const label =
+      run?.equipment?.label ?? run?.equipment_label ?? "Unknown equipment";
+    return {
+      run_id: d.run_id as string,
+      doc_id: d.doc_id as string,
+      equipment_label: label as string,
+    };
+  });
+}
+
+// ── Export paths (M7/M8 .docx + binder persistence) ───────────────────────────────────
+
+/** Record the run's full-binder .zip storage path. */
+export async function setBinderPath(runId: string, path: string): Promise<void> {
+  const db = getServerClient();
+  const { error } = await db
+    .from("runs")
+    .update({ binder_path: path })
+    .eq("id", runId);
+  if (error) throw new Error(`setBinderPath: ${error.message}`);
+}
+
+/** Record a single document's exported .docx storage path. */
+export async function setDocxPath(
+  runId: string,
+  docId: string,
+  path: string,
+): Promise<void> {
+  const db = getServerClient();
+  const { error } = await db
+    .from("generated_documents")
+    .update({ docx_path: path })
+    .eq("run_id", runId)
+    .eq("doc_id", docId);
+  if (error) throw new Error(`setDocxPath: ${error.message}`);
 }

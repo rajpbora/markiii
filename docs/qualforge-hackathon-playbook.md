@@ -1,8 +1,10 @@
 # QualForge — Hackathon Playbook (Equipment Qualification)
 
-*A one-day (AI-accelerated) MVP that turns "we just received a new piece of equipment" into the full draft qualification document set — URS, IQ, OQ, PQ, RTM, VSR — auto-populated from the manufacturer's brochure, generated in dependency order, edited in-browser as documents, and **routed for sign-off like a DocuSign envelope** so signing one document unlocks the next. Public data today; architected for cGMP/Annex 15 deployment with company templates and 21 CFR Part 11 e-signatures and audit trails.*
+*A multi-equipment, multi-user, authenticated platform that turns "we just received a new piece of equipment" into the full draft qualification document set — URS, IQ, OQ, PQ, RTM, VSR — auto-populated from the manufacturer's brochure (discovered via web search OR uploaded), generated in dependency order, edited in-browser as documents, and **routed for parallel multi-approver sign-off like a DocuSign envelope** so signing one document (once all its approvers sign) unlocks the next. Public data today; architected for cGMP/Annex 15 deployment with company templates and 21 CFR Part 11 e-signatures and audit trails.*
 
-> Working name: **QualForge**. Underlying engine is the same activity→filings→drafts copilot from the original plan; we've re-centered the primary activity on **equipment commissioning & qualification (C&Q)**. The router/rulebook still generalizes (other equipment, other activities such as clinical-trial filings can be additional rulebook entries) — but the entire build, schemas, demo, and kickoff target equipment qualification.
+> Working name: **QualForge**. Underlying engine is the same activity→filings→drafts copilot from the original plan; we've re-centered the primary activity on **equipment commissioning & qualification (C&Q)**. The platform is now **generic to any equipment**: an LLM-generated **QualificationProfile** supplies the per-equipment spec fields, gap questions, and IQ/OQ/PQ test items, while the deterministic **rulebook** still decides which documents and in what order. The router/rulebook also generalizes to other activities (e.g. clinical-trial filings) as additional rulebook entries. The Sejong rotary tablet press is the **worked example**, not the only supported equipment.
+>
+> **What ships now:** Supabase **Auth** (email/password, single org) gating the whole app; a **dashboard** where each user owns many **equipment** ("projects"); **multi-approver, all-must-sign** routing per document; brochure **upload OR web-search** ingestion into Supabase **Storage**; and an LLM stack running on **Nebius** (drafting/extraction/review/profiling) with **Anthropic kept only for `web_search`** brochure discovery.
 
 ---
 
@@ -70,12 +72,13 @@ flowchart LR
 
 The qualification set isn't just generated — it's **routed and signed**, like a DocuSign envelope. The pipeline is a state machine: every document is always **visible** to everyone, but only **actionable** when its turn comes.
 
-**Document status state machine:** `Locked` → `Active` → `In Progress` → `Awaiting Signature` → `Signed` (with `Returned` as the loop-back).
+**Document status state machine:** `Locked` → `Active` → `In Progress` → `Awaiting Signature` → `Signed` (with `Returned` as the loop-back). `Awaiting Signature` now also covers the **partially-signed** state — some, but not all, required approvers have signed.
 
 - A document becomes **Active** only when **all of its `depends_on` documents are `Signed`** (URS unlocks IQ; IQ unlocks OQ; OQ unlocks PQ; URS+IQ+OQ+PQ feed the RTM; everything upstream unlocks the VSR).
-- **Signing a document is the gate.** When the responsible signer approves & signs, the document moves to `Signed` and the **next document(s) in the DAG flip from `Locked` to `Active`** — exactly like the next recipient activating after a DocuSign signature.
-- Documents support **ordered sign-off routing** (Author → QA Review → Approver); for the MVP the critical path is a single **Approve & Sign** per document that advances the workflow. Multi-signer routing within a document is the same mechanic, nested.
-- Every transition, edit, and signature appends to the **audit trail** (who / what / when) — the envelope history.
+- **Signing is the gate — and now it is multi-approver, all-must-sign.** Each document carries a set of **required approvers** (`requiredApprovers[]`) and accumulates **signatures** (`signatures[]`). The document moves to `Signed` — and the **next document(s) in the DAG flip from `Locked` to `Active`** — only once **EVERY assigned approver has signed**, in **any order**. A partial set holds the doc at `Awaiting Signature`. This is the parallel DocuSign envelope: all recipients can sign concurrently, and the next stage activates when the set completes.
+- **Approvers are assigned** via `/api/assign-approvers` (an approver picker backed by `/api/users` org members) and persisted to the `document_approvers` table. Each pending approver sees the doc in their **in-app approval inbox** (`/api/awaiting-signatures`).
+- **Signatures are auth-stamped.** The signer is the **authenticated user** (Supabase Auth), not free text; the captured signer name, role, and timestamp come from their `profiles` row. There are **no per-request approval emails** — only Supabase Auth emails for login/signup, plus the in-app inbox.
+- Every transition, edit, and signature appends to the **audit trail** (who / what / when), keyed to the authenticated user — the envelope history.
 
 **What the demo enforces vs. relaxes:** the **only hard gate in the demo is the signature** — you must Approve & Sign document *N* before document *N+1* becomes editable. Field completion is *not* enforced: fields may be left blank or pre-filled with dummy values so the end-to-end flow is fast to show. (Field-level "required before sign" validation is a production toggle, not a demo blocker.)
 
@@ -112,10 +115,35 @@ Grounded in current standards; the SME tailors to site SOPs later (you chose *st
 
 ---
 
+## 4b. Generalizing to any equipment — the QualificationProfile
+
+The canonical structures in §4 describe the *shape* of every qualification binder. What changes between a tablet press, a coater, an autoclave, and a WFI still — the spec fields, the gap questions, the IQ/OQ/PQ test items — is now produced **dynamically per equipment** by an LLM **QualificationProfile**, so the platform is no longer hardcoded to a tablet press.
+
+**The model:** `lib/agents/profiler.ts` (`generateProfile`) emits a `QualificationProfile` (`lib/schemas/qualificationProfile.ts`):
+
+```
+QualificationProfile {
+  equipment_type,        // e.g. "rotary tablet press", "fluid-bed coater", "autoclave"
+  spec_fields[],         // drives the SME spec-verification grid (field name, label, unit, hint)
+  gap_questions[],       // drives gap elicitation (site utilities, recipe, acceptance criteria…)
+  iq_items[],            // drives the IQ test-script table
+  oq_items[],            // drives the OQ test-script table
+  pq_items[]             // drives the PQ test-script table
+}
+```
+
+The profile **dynamically drives** three things: the SME spec grid, the gap-elicitation questions, and the IQ/OQ/PQ test-item lists. The formerly hardcoded constants (`IQ_TEST_ITEMS` / `OQ_TEST_ITEMS` / `PQ_TEST_ITEMS`, `EQUIPMENT_SPEC_FIELDS`, the tablet-specific `GAP_FIELDS`) are now **fallback defaults only**. `EquipmentSpec` (`lib/schemas/equipmentSpec.ts`) is now a **dynamic `Record` validated against the profile's `spec_fields`** rather than a fixed tablet-press shape.
+
+Profiles are persisted to the `qualification_profiles` table and cached to `data/fixtures/sejong-grc-profile.json` so the worked example runs fully offline.
+
+> **The golden rule is unchanged.** The **rulebook** (`data/rulebook.json`) still decides **WHICH** documents and **IN WHAT ORDER** (the Core-6 set + the dependency DAG; URS→IQ→OQ→PQ, RTM derived, VSR terminal). The profile only supplies field/question/test-item **CONTENT** — it never adds, removes, or reorders documents, and it never invents regulatory requirements. Generalization = swap the content profile; the workflow authority stays deterministic.
+
+---
+
 ## 5. Data sources to build on
 
 ### Manufacturer brochures / datasheets — *primary source for auto-population*
-The agent discovers and reads the equipment's public spec sheet, then extracts a canonical **Equipment Spec object**. For the demo anchor (Sejong, distributed in the US by **Key International**, which hosts public PDF datasheets), the extractable fields map directly to the documents:
+The agent obtains the equipment's spec sheet two ways — **upload** (the user drops a PDF/Markdown/text datasheet, parsed by `lib/agents/brochureParser.ts` into Storage bucket `brochures`, then extracted on Nebius with **no web search**) or **discovery** (Anthropic Messages API with the `web_search` tool finds + reads the public datasheet) — then extracts a canonical **Equipment Spec object** whose fields are shaped by the active `QualificationProfile`. For the worked example (Sejong, distributed in the US by **Key International**, which hosts public PDF datasheets), the extractable fields map directly to the documents:
 
 ```
 EquipmentSpec {
@@ -138,24 +166,26 @@ EquipmentSpec {
 ### Standards & regulatory references — *for structure + compliance notes (small RAG index)*
 GAMP 5 (2nd Ed) lifecycle; ASTM E2500-25; EU GMP Annex 15 & Annex 11; 21 CFR 211 subparts (esp. 211.63 equipment design/size/location, 211.68 automatic equipment); 21 CFR Part 11; ICH Q9(R1)/Q10. Use these to (a) shape skeletons and (b) generate the per-document required-items checklist and regulatory notes.
 
-> **Demo-reliability note:** brochure discovery is live, but **cache the resolved Sejong datasheet + extracted EquipmentSpec to a fixture** so a flaky network can't sink the demo. The verification gate then runs on the cached data.
+> **Demo-reliability note:** brochure discovery is live, but **cache the resolved Sejong datasheet + extracted EquipmentSpec + generated QualificationProfile to fixtures** (`sejong-grc-spec.json`, `sejong-grc-profile.json`) so a flaky network can't sink the demo. The verification gate, gap checklist, and IQ/OQ/PQ generation then run on the cached profile + spec.
 
 ---
 
 ## 6. Scope — lock this hard
 
 **In scope (the happy path):**
-- Activity + equipment intake → router returns the Core-6 set + the dependency DAG.
-- **Brochure discovery & extraction** (live web search + read datasheet → `EquipmentSpec`), with follow-up questions to disambiguate model/config, and a **cached fixture fallback**.
-- **SME spec-verification gate**: show extracted specs; user confirms / edits / marks-unknown before any drafting. Locked specs are the single source of truth.
-- **Gap elicitation** for fields the brochure can't supply (site utilities, product recipe for PQ, acceptance criteria, environment, SOP refs).
+- **Auth + dashboard**: Supabase Auth (email/password, single org) gates the app; each user owns many **equipment** ("projects") and opens a run from the **dashboard**.
+- Activity + equipment intake → router returns the Core-6 set + the dependency DAG (deterministic, unchanged).
+- **Per-equipment QualificationProfile** generated by the profiler → drives the spec grid, gap questions, and IQ/OQ/PQ test items for **any** equipment type.
+- **Brochure ingestion two ways**: **upload** a PDF/Markdown/text datasheet (→ Storage `brochures`, parsed, extracted on Nebius, no web search) OR **web-search discovery** (Anthropic `web_search`), with follow-up questions to disambiguate model/config, and a **cached fixture fallback**.
+- **SME spec-verification gate**: show extracted specs (fields shaped by the profile); user confirms / edits / marks-unknown before any drafting. Locked specs are the single source of truth.
+- **Gap elicitation** for fields the brochure can't supply (profile-driven questions: site utilities, product recipe for PQ, acceptance criteria, environment, SOP refs).
 - **Sequential generation** in dependency order: URS → IQ → OQ → PQ, with stable IDs and structured test-script tables; citations + `[GAP]`/`[NEEDS SME REVIEW]` markers.
-- **DocuSign-style sequential sign-off**: all six steps visible; a document is actionable only when its prerequisites are signed; **Approve & Sign** flips a document to `Signed` and unlocks the next. (The demo's one hard gate — fields may be dummy/blank.)
-- **In-app form-view editor**: documents edited in-browser as documents, with editable vs locked-from-spec vs system-generated vs signature fields; an **audit/activity feed** of edits and signatures.
+- **DocuSign-style multi-approver sign-off**: all six steps visible; a document is actionable only when its prerequisites are signed; assign **required approvers** per document; **Approve & Sign** is auth-stamped, and a document flips to `Signed` (unlocking the next) only once **all** its approvers have signed (any order). Pending approvals surface in an **in-app inbox**. (The demo's one hard gate — fields may be dummy/blank.)
+- **In-app form-view editor**: documents edited in-browser as documents, with editable vs locked-from-spec vs system-generated vs signature fields; an **audit/activity feed** of edits and signatures, keyed to the authenticated user.
 - **RTM assembly** (derived) + **VSR generation** (terminal).
-- **Compliance/gap review**, **audit log**, **.docx export**.
+- **Compliance/gap review**, **audit log**, **.docx export** (binder uploaded to Storage `binders` + streamed download).
 
-**Out of scope (the roadmap — say it to judges):** DQ content; CSV content (GAMP 5 / Annex 11); company SOP templates (swap-in later); test *execution* / e-signatures; eQMS integration; multi-equipment library; real product/PHI data; validating the tool itself for GxP use.
+**Out of scope (the roadmap — say it to judges):** DQ content; CSV content (GAMP 5 / Annex 11); company SOP templates (swap-in later); test *execution* / e-signatures; eQMS integration; multi-**org** tenancy (single org ships now); real product/PHI data; validating the tool itself for GxP use. *(Multi-equipment and multi-user/multi-approver are now IN scope, not deferred.)*
 
 **Cut lines (drop in order if behind):**
 1. Drop the RAG standards index → rely on encoded skeletons + the model's knowledge for compliance notes.
@@ -188,8 +218,9 @@ flowchart TD
     AUD[(Audit trail)] --- SG
 ```
 
-1. **Activity + Equipment Intake.** User: activity = "qualify new equipment"; equipment = type / manufacturer / (optional) model. Router → Core-6 doc set + dependency DAG (deterministic).
-2. **Brochure Discovery & Extraction.** Agent web-searches the manufacturer datasheet, reads it, extracts `EquipmentSpec` with `source_refs`. Ambiguity → targeted follow-ups (which model? station count? tooling?). Cache the resolved result.
+0. **Auth & Dashboard.** Supabase Auth gates the app (`middleware.ts`); the signed-in user lands on a **dashboard** of their **equipment** ("projects") and creates/opens a run. All downstream writes carry `equipment_id` + `created_by`.
+1. **Activity + Equipment Intake.** User: activity = "qualify new equipment"; equipment = type / manufacturer / (optional) model. Router → Core-6 doc set + dependency DAG (deterministic). The **profiler** generates a `QualificationProfile` for this equipment type (cached).
+2. **Brochure Discovery/Upload & Extraction.** Either the user **uploads** a datasheet (PDF/Markdown/text → Storage `brochures` → parsed → Nebius extraction, no web search) or the agent **web-searches** the manufacturer datasheet via Anthropic `web_search`. Extract `EquipmentSpec` (fields shaped by the profile) with `source_refs`. Ambiguity → targeted follow-ups (which model? station count? tooling?). Cache the resolved result.
 3. **SME Spec-Verification Gate.** Render extracted specs for confirm/edit/mark-unknown. **Nothing is drafted until the SME locks this.** (Your explicit "I verify" requirement.)
 4. **Gap Elicitation.** Ask only for what specs + brochure can't supply (site utilities, PQ product/recipe, acceptance criteria, SOP refs).
 5. **Sequential Doc Generation (Workflow Engine).** Enforce prerequisites; generate URS → IQ → OQ → PQ. Emit stable IDs; IQ/OQ/PQ as structured test scripts; every field cites `<source: brochure p.X>` or `<source: 21 CFR 211.63>`; unknowns → `[GAP]`/`[NEEDS SME REVIEW]`.
@@ -197,23 +228,73 @@ flowchart TD
 7. **VSR Generation (terminal).** Summarize activities, deviations, RTM coverage, release recommendation; depends on all upstream.
 8. **Compliance Review + Audit + Export.** Per-doc required-items checklist (mapped to GAMP 5 / E2500-25 / Annex 15) + regulatory notes; full provenance audit log (inputs, sources, prompts, outputs, timestamps); `.docx` export.
 
-**Workflow & sign-off layer (orthogonal to generation).** A state machine governs progression: each document is `Locked` until its prerequisites are `Signed`, then `Active` → editable in the **form-view editor** → `Awaiting Signature` → `Signed`, which **unlocks the next**. The signature is the gate (the DocuSign mechanic); all signatures and edits append to the audit trail. See §3 for the status model and field-editability rules, and the **Design Guidelines** for the UI and the sign→unlock motion.
+**Workflow & sign-off layer (orthogonal to generation).** A state machine governs progression: each document is `Locked` until its prerequisites are `Signed`, then `Active` → editable in the **form-view editor** → `Awaiting Signature` → `Signed`, which **unlocks the next**. Signing is the gate (the DocuSign mechanic) and is now **multi-approver, all-must-sign**: a doc flips to `Signed` only once every assigned approver has signed (any order); auth-stamped signatures and edits append to the audit trail. Pending approvals surface in the in-app inbox (`/api/awaiting-signatures`). See §3 for the status model and field-editability rules, §8b for the data model, and the **Design Guidelines** for the UI and the sign→unlock motion.
 
 ---
 
 ## 8. Tech stack (mapped to your stack)
 
-- **Frontend:** Next.js (App Router, TS) + Tailwind + shadcn/ui. Wizard: *Equipment intake → Spec verification → Gaps → Document workspace (URS→IQ→OQ→PQ→RTM→VSR with status badges)*.
-- **Agents/orchestration:** Anthropic API with tool use, server-side. Tools: `route_activity`, `discover_brochure` (web search), `extract_spec`, `generate_document`, `assemble_rtm`, `review_compliance`, `render_docx`.
-- **Brochure discovery:** simplest path — call the Anthropic Messages API with the **`web_search` tool enabled** so the model finds + reads the datasheet and returns structured specs; PDF text via a parser (`pdf-parse`) only if you fetch the file directly. Cache to a fixture.
-- **State/data:** Supabase (Postgres + pgvector) — rulebook, equipment specs, generated docs + IDs, RTM links, audit log; pgvector for the small standards index.
-- **Workflow & e-signature:** a status state machine (`lib/workflow/`) drives `Locked → Active → In Progress → Awaiting Signature → Signed` and prerequisite gating; per-document **Approve & Sign** captures signer + role + timestamp and emits the unlock event. Optional Supabase Realtime for live status across viewers.
+- **Frontend:** Next.js (App Router, TS) + Tailwind + shadcn/ui. **Dashboard** (the user's equipment/projects) → Wizard: *Equipment intake → Spec verification → Gaps → Document workspace (URS→IQ→OQ→PQ→RTM→VSR with status badges)*.
+- **Auth:** Supabase Auth (email/password, **single org**) via `@supabase/ssr`. `middleware.ts` gates the app (unauthenticated → `/login`); `app/(auth)/login` + `signup`. A DB trigger `handle_new_user` auto-creates a `profiles` row (full_name + role) 1:1 with `auth.users`. `lib/auth/currentUser.ts` resolves the signed-in user. Two Supabase clients: `lib/db/supabaseServer.ts` (per-request, **RLS-respecting**) for user reads, and a **secret-key** system client for writes that bypass RLS; `lib/db/supabaseBrowser.ts` for the browser.
+- **LLM providers — Nebius for the work, Anthropic only for web_search.** Drafting, extraction, compliance review, and **profiling** all run on **Nebius** (`lib/clients/nebius.ts`, OpenAI-compatible SDK → `https://api.studio.nebius.com/v1/`). **Anthropic is retained ONLY for brochure discovery via the `web_search` tool** (`lib/clients/anthropic.ts`).
+- **Agents/orchestration (server-side):** `route_activity`, `generate_profile` (profiler), `discover_brochure` (Anthropic web_search) / `upload_brochure` (parse uploaded file), `extract_spec`, `generate_document`, `assemble_rtm`, `review_compliance`, `render_docx`.
+- **Brochure ingestion (two branches):** (a) **upload** — `/api/upload-brochure` stores a PDF (parsed with `pdf-parse`) or Markdown/text into Storage bucket `brochures`, then `lib/agents/brochureParser.ts` + Nebius extract structured specs (no web search); (b) **discover** — Anthropic Messages API with **`web_search` enabled** finds + reads the datasheet. Cache to a fixture.
+- **State/data:** Supabase (Postgres + pgvector + **Auth** + **Storage**). **13 RLS-enabled tables** (org, profiles, equipment, runs, qualification_profiles, equipment specs, generated docs + IDs, RTM links, audit log, document_approvers, signatures, …) + **2 private Storage buckets** (`brochures`, `binders`); pgvector for the small standards index. RLS: authenticated org members get access; `signatures` + `audit_log` are **append-only** (SELECT+INSERT only).
+- **Workflow & e-signature:** a status state machine (`lib/workflow/stateMachine.ts`) drives `Locked → Active → In Progress → Awaiting Signature → Signed` and prerequisite gating. `DocState` carries `requiredApprovers[]` + `signatures[]`; **all-must-sign** — the doc flips to `Signed` (unlocking dependents) only when every assigned approver has signed (any order); partial = `Awaiting Signature`. Per-document **Approve & Sign** captures the **authenticated** signer + role + timestamp and emits the unlock event. Pending approvals → in-app inbox. Optional Supabase Realtime for live status.
 - **Document editor:** render each generated doc into a **form-view** (document layout with inline fields) driven by a field-editability map (`editable` / `locked-from-spec` / `system-generated` / `signature`); an activity/audit feed beside it.
-- **Doc export:** `docx` (TS) or a small `python-docx` helper. Markdown/HTML in-app is the day-1 fallback.
+- **Doc export & Storage:** `docx` (TS) / `python-docx` helper builds per-doc `.docx` + an "export-all" `.zip`; the export route uploads them to Storage bucket `binders` via `lib/storage/objects.ts` and records `runs.binder_path` / `generated_documents.docx_path`, **in addition to** streaming the download. Markdown/HTML in-app is the fallback.
 - **Design:** follow **`design-guidelines.md`** and the accompanying **HTML mock** — IBM Plex type system, restrained ink-and-paper palette, the status color language, and the sign→unlock motion.
 - **Deploy:** Vercel.
 
-Models (env-swappable): `ANTHROPIC_MODEL_FAST=claude-sonnet-4-6` (routing, extraction, compliance), `ANTHROPIC_MODEL_DRAFT=claude-opus-4-8` (document drafting).
+Models (env-swappable, do not hardcode):
+- `NEBIUS_MODEL_DRAFT=Qwen/Qwen3-235B-A22B-Instruct-2507` — document drafting (high quality)
+- `NEBIUS_MODEL_FAST=Qwen/Qwen3-30B-A3B-Instruct-2507` — routing, extraction, compliance, profiling (fast)
+- `ANTHROPIC_MODEL_FAST=claude-sonnet-4-6` — `web_search` brochure discovery ONLY
+- Env keys: `NEBIUS_API_KEY`, `ANTHROPIC_API_KEY` (web_search only), Supabase URL + anon + secret keys.
+
+---
+
+## 8b. Data model & API routes
+
+**Data model (org → equipment → run → documents):**
+
+```
+org (single org, seeded)
+ └─ profiles (1:1 auth.users; full_name + role; auto-created by handle_new_user trigger)
+ └─ equipment (a "project" a user owns)
+     └─ run (equipment_id + created_by; the qualification pass)
+         ├─ qualification_profiles (per-equipment spec_fields / gap_questions / iq·oq·pq_items)
+         ├─ equipment specs (SME-verified EquipmentSpec; dynamic Record vs the profile)
+         ├─ generated_documents (URS/IQ/OQ/PQ/RTM/VSR + stable IDs + docx_path)
+         ├─ document_approvers (requiredApprovers per doc)
+         ├─ signatures (append-only; auth-stamped)
+         ├─ rtm links (derived traceability)
+         └─ audit_log (append-only; who/what/when, auth-keyed)
+runs.binder_path → Storage `binders`;  uploads → Storage `brochures`
+```
+
+RLS is enabled on all 13 tables; `signatures` + `audit_log` are SELECT+INSERT only. Migrations **0006–0013** applied to the live project add Nebius support, the dynamic spec/profile, auth + RLS, Storage buckets, profiles, equipment, and document_approvers.
+
+**API routes:**
+
+| Route | Purpose |
+|---|---|
+| `/api/route-activity` | activity → Core-6 doc set + DAG (deterministic) |
+| `/api/equipment` | list / create equipment (projects) |
+| `/api/users` | org members for the approver picker |
+| `/api/generate-profile` | profiler → `QualificationProfile` |
+| `/api/discover-brochure` | Anthropic web_search → datasheet → spec |
+| `/api/upload-brochure` | PDF/Markdown/text → Storage `brochures` → parse |
+| `/api/extract-spec` | Nebius → `EquipmentSpec` with `source_refs` |
+| `/api/generate-document` | per-doc generation; enforces prerequisites |
+| `/api/assemble-rtm` | derive RTM from emitted IDs |
+| `/api/assign-approvers` | set a doc's `requiredApprovers[]` |
+| `/api/awaiting-signatures` | in-app approval inbox |
+| `/api/sign-document` | auth-stamped sign; all-must-sign → unlock next |
+| `/api/review-compliance` | required-items checklist + regulatory notes |
+| `/api/export` | build + upload `.docx`/`.zip` to Storage `binders` |
+
+All routes are auth-guarded and scoped to the user's org/equipment.
 
 ---
 
@@ -261,7 +342,7 @@ Models (env-swappable): `ANTHROPIC_MODEL_FAST=claude-sonnet-4-6` (routing, extra
 }
 ```
 
-Scaling = add equipment-type spec profiles + new activity rows; flip `mvp:false` nodes on as you build DQ/CSV.
+Scaling = the **profiler** now generates an equipment-type `QualificationProfile` on demand (no hand-authored profiles needed), and new activity rows extend the rulebook; flip `mvp:false` nodes on as you build DQ/CSV. The rulebook remains the sole authority over the doc set + order.
 
 ---
 
@@ -287,7 +368,7 @@ The MVP runs on public brochure data **by design**, to prove the engine and let 
 
 - **Templates:** swap the industry-standard skeletons for the site's **controlled SOP templates** (your "standard now, templates later") — same engine, audit-ready company-branded output.
 - **Add the deferred docs:** **DQ** (design ↔ URS) and **CSV** (GAMP 5 / Annex 11 / FDA's risk-based Computer Software Assurance / Part 11) become rulebook nodes — the DAG already reserves their place and the RTM their columns.
-- **Multi-equipment:** the rulebook scales to mixers, coaters, autoclaves, lyophilizers, HVAC, and water systems — each an `EquipmentSpec` profile with its own IQ/OQ/PQ test library.
+- **Multi-equipment (shipping now):** the LLM **profiler** generates a `QualificationProfile` per equipment type — mixers, coaters, autoclaves, lyophilizers, HVAC, water systems — each yielding its own spec fields, gap questions, and IQ/OQ/PQ test items, while the rulebook keeps the doc set + order fixed. The remaining scale step is curated, company-validated profile libraries replacing on-the-fly generation for controlled use.
 - **Risk-based (ASTM E2500-25 / ICH Q9):** drive *which* requirements need verification from criticality, so the generated tests focus on patient-risk-relevant items rather than everything.
 - **eQMS / execution integration:** push drafts into Veeva Vault QMS / MasterControl / TrackWise; pull asset data from a CMMS (Maximo, Blue Mountain); hand structured test scripts to a validation-execution platform (ValGenesis / Kneat) for paperless execution and e-signature.
 - **Data integrity & Part 11:** the provenance audit log becomes the compliant audit trail; add e-signatures, access control, ALCOA+ handling — **and validate the tool itself** for its intended GxP use (it's a drafting aid with human sign-off, never an autonomous author).

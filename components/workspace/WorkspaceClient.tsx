@@ -8,6 +8,7 @@ import type { DocumentContent, GeneratedDocId } from "@/lib/schemas/document";
 import { GENERATED_DOC_ORDER } from "@/lib/schemas/document";
 import type { FieldEditabilityMap } from "@/lib/schemas/fieldEditability";
 import { WorkflowRail } from "@/components/workflow/WorkflowRail";
+import { ApproverPicker } from "@/components/workspace/ApproverPicker";
 import { FormViewEditor } from "@/components/document/FormViewEditor";
 import { SignatureModal } from "@/components/document/SignatureModal";
 import { AuditFeed, type AuditItem } from "@/components/activity/AuditFeed";
@@ -93,46 +94,112 @@ export function WorkspaceClient({
   const [reviewLoading, setReviewLoading] = useState<string | null>(null);
   const [reviewError, setReviewError] = useState<Record<string, string>>({});
   const editedDocs = useRef<Set<string>>(new Set());
-  const started = useRef(false);
+  const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const polling = useRef(false);
 
-  // Background generation: fill any not-yet-generated doc in dependency order.
+  // Backend-driven generation. The browser does NOT generate documents: it asks the
+  // server to orchestrate the whole Core-6 set (POST /api/generate-run — drafts, persists
+  // + audits each in DAG order) and then RENDERS DB TRUTH by polling /api/run-state. This
+  // is Strict-Mode-safe and refresh-safe — the UI reflects what's persisted, not the
+  // resolution of an in-flight fetch (the old loop got stuck on the Strict-Mode remount).
   useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    let cancelled = false;
-    const patch = (id: GeneratedDocId, next: Partial<DocState>) =>
-      setDocs((prev) => ({ ...prev, [id]: { ...prev[id], ...next } }));
+    // Everything already generated (e.g. returning to a finished run)? Nothing to do.
+    if (GENERATED_DOC_ORDER.every((id) => initialMap.has(id))) return;
+    if (polling.current) return;
+    polling.current = true;
+    let stopped = false;
 
-    (async () => {
-      for (const id of GENERATED_DOC_ORDER) {
-        if (cancelled) return;
-        if (initialMap.has(id)) continue;
-        patch(id, { phase: "generating" });
-        try {
-          const res = await fetch("/api/generate-document", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ runId, docId: id }),
-          });
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error ?? `Failed to generate ${id}`);
-          if (cancelled) return;
-          patch(id, {
-            phase: "done",
-            content: data.content,
-            fieldEditability: data.fieldEditability ?? [],
-            source: data.source,
-          });
-        } catch (e) {
-          if (cancelled) return;
-          patch(id, { phase: "error", error: (e as Error).message });
-          break; // a failed prerequisite blocks the rest
-        }
+    const stop = () => {
+      stopped = true;
+      if (pollTimer.current) {
+        clearInterval(pollTimer.current);
+        pollTimer.current = null;
       }
-    })();
+    };
+
+    // Reflect persisted state: mark every DB-present doc "done", the next missing one
+    // "generating" (skeleton), and sync workflow + audit from the server.
+    const applyState = (data: {
+      documents?: InitialDoc[];
+      workflowState?: WorkflowState;
+      audit?: AuditItem[];
+    }) => {
+      setDocs((prev) => {
+        const next = { ...prev };
+        const present = new Set<string>();
+        for (const d of data.documents ?? []) {
+          present.add(d.docId);
+          next[d.docId] = {
+            phase: "done",
+            content: d.content,
+            fieldEditability: d.fieldEditability ?? [],
+            source: d.source ?? null,
+            error: null,
+          };
+        }
+        for (const id of GENERATED_DOC_ORDER) {
+          if (!present.has(id)) {
+            next[id] = { ...next[id], phase: "generating", error: null };
+            break;
+          }
+        }
+        return next;
+      });
+      if (data.workflowState) setWorkflow(data.workflowState);
+      if (data.audit) setAudit(data.audit); // backend is the source of truth for the log
+    };
+
+    const poll = async () => {
+      try {
+        const res = await fetch(`/api/run-state?runId=${encodeURIComponent(runId)}`);
+        const data = await res.json();
+        if (stopped || !res.ok) return;
+        applyState(data);
+        if (data.complete) stop();
+      } catch {
+        /* transient network error — keep polling */
+      }
+    };
+
+    // Kick the server orchestration. It is idempotent + resumable: if an invocation
+    // returns incomplete without an error (e.g. a serverless timeout), re-invoke to
+    // continue from where the DB left off; a generation error surfaces on that doc.
+    const orchestrate = async () => {
+      try {
+        const res = await fetch("/api/generate-run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ runId }),
+        });
+        const data = await res.json();
+        if (stopped) return;
+        if (data?.error?.docId) {
+          setDocs((prev) => ({
+            ...prev,
+            [data.error.docId]: {
+              ...prev[data.error.docId],
+              phase: "error",
+              error: data.error.message,
+            },
+          }));
+          stop();
+        } else if (res.ok && !data.complete) {
+          await orchestrate(); // timed out mid-run → resume
+        }
+      } catch {
+        /* network error — the poller still reflects whatever landed in the DB */
+      } finally {
+        if (!stopped) await poll(); // final reconcile
+      }
+    };
+
+    void poll(); // immediate paint from the DB
+    pollTimer.current = setInterval(poll, 2000);
+    void orchestrate();
 
     return () => {
-      cancelled = true;
+      stop();
+      polling.current = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runId]);
@@ -144,7 +211,7 @@ export function WorkspaceClient({
 
   async function onEditCommit(path: string, label: string) {
     const docId = selected;
-    const signer = { name: DEFAULT_SIGNER_NAME, role: roleFor(docId) };
+    const signer = { userId: "me", name: DEFAULT_SIGNER_NAME, role: roleFor(docId) };
     setAudit((prev) => [
       {
         id: rid(),
@@ -248,6 +315,8 @@ export function WorkspaceClient({
   async function confirmSign(name: string) {
     const docId = modalDocId;
     if (!docId) return;
+    // The server now derives the signer from the authenticated session; we only send
+    // { runId, docId }. `name`/role here are display-only for the local audit feed.
     const signer = { name, role: roleFor(docId) };
     setSigning(true);
     setNotice(null);
@@ -255,7 +324,7 @@ export function WorkspaceClient({
       const res = await fetch("/api/sign-document", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ runId, docId, signer }),
+        body: JSON.stringify({ runId, docId }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Sign failed");
@@ -275,11 +344,18 @@ export function WorkspaceClient({
       ];
       setAudit((prev) => [...newItems, ...prev]);
       setModalDocId(null);
-      if (activated.length > 0) {
-        const next = activated[0] as GeneratedDocId;
-        setSelected(next);
-        setUnlockingId(next);
-        window.setTimeout(() => setUnlockingId(null), 700);
+      if (data.fullySigned) {
+        if (activated.length > 0) {
+          const next = activated[0] as GeneratedDocId;
+          setSelected(next);
+          setUnlockingId(next);
+          window.setTimeout(() => setUnlockingId(null), 700);
+        }
+      } else {
+        const remaining = (data.remainingApprovers as number) ?? 0;
+        setNotice(
+          `Signature recorded — waiting on ${remaining} more approver${remaining === 1 ? "" : "s"} before this step advances.`,
+        );
       }
     } catch (e) {
       setNotice((e as Error).message);
@@ -299,6 +375,14 @@ export function WorkspaceClient({
     selDoc?.name ??
     selected.toUpperCase();
   const modalDoc = modalDocId ? docById.get(modalDocId) : null;
+  // The active, drafted, not-yet-signed doc has no approver roster — surface the picker.
+  const selApprovers = workflow.docs[selected]?.requiredApprovers ?? [];
+  const needsApprovers =
+    selStatus !== "Locked" &&
+    selStatus !== "Signed" &&
+    sel?.phase === "done" &&
+    !!sel.content &&
+    selApprovers.length === 0;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -369,7 +453,8 @@ export function WorkspaceClient({
                 content={sel.content}
                 fieldEditability={sel.fieldEditability}
                 role={roleFor(selected)}
-                signature={workflow.docs[selected]?.signature ?? null}
+                signatures={workflow.docs[selected]?.signatures ?? []}
+                requiredApprovers={workflow.docs[selected]?.requiredApprovers ?? []}
                 edits={edits[selected] ?? {}}
                 onEditChange={onEditChange}
                 onEditCommit={onEditCommit}
@@ -380,6 +465,18 @@ export function WorkspaceClient({
                 reviewError={reviewError[selected] || null}
                 onRunReview={runReview}
                 onExport={() => onExport(selected)}
+              />
+            )}
+
+            {needsApprovers && (
+              <ApproverPicker
+                key={selected}
+                runId={runId}
+                docId={selected}
+                onAssigned={(state) => {
+                  setWorkflow(state as WorkflowState);
+                  setNotice(null);
+                }}
               />
             )}
           </div>

@@ -1,15 +1,21 @@
 {
   "docId": "oq",
   "content": {
+    "kind": "protocol",
     "doc_id": "oq",
-    "title": "Operational Qualification Protocol — Sejong GRC-18 Rotary Tablet Press",
-    "objective": "To verify and document that the Sejong GRC-18 rotary tablet press operates as intended across its full operating range, including limits, in accordance with the URS and the manufacturer's specifications.",
-    "scope": "This OQ covers power-up/shutdown, HMI navigation and access roles, turret-speed range, pre/main compression across range, fill-depth adjustment, automatic weight control, alarm/interlock/E-stop challenges, partial data-capture/audit-trail checks and reproducibility at setpoints. Functional with no product; placebo may be used for set-up.",
+    "title": "Operational Qualification (OQ) Protocol for Sejong Pharmatech GRC-18 Rotary Tablet Press",
+    "objective": "To verify that the Sejong Pharmatech GRC-18 rotary tablet press operates as intended across its specified ranges and meets the user requirements defined in the URS, in accordance with GAMP 5, ASTM E2500-25, and EU GMP Annex 15.",
+    "scope": "This protocol covers the Operational Qualification of the GRC-18 rotary tablet press located at the manufacturing site. Testing includes functional verification of power-up/shutdown, HMI navigation and access roles, turret speed range, compression forces (pre and main), fill-depth adjustment, automatic weight control and rejection, alarms/interlocks/E-stop, data capture and partial audit trail, and reproducibility at setpoints. Full data integrity and electronic records validation is covered under a separate CSV branch. The equipment is installed and IQ has been completed.",
     "prerequisites": "IQ complete and approved.",
     "references": [
-      "URS — Sejong GRC-18 Rotary Tablet Press",
-      "Approved IQ protocol (executed)",
-      "GAMP 5 (2nd Ed); EU GMP Annex 15; 21 CFR 211.68"
+      "URS Document v1.0",
+      "Sejong GRC-18 Brochure",
+      "21 CFR Part 211",
+      "21 CFR Part 11",
+      "EU GMP Annex 11",
+      "EU GMP Annex 15",
+      "GAMP 5",
+      "ASTM E2500-25"
     ],
     "system_identification": {
       "manufacturer": "Sejong Pharmatech Co., Ltd.",
@@ -18,17 +24,351 @@
       "asset_tag": "[GAP: asset tag]"
     },
     "test_cases": [
-      { "id": "OQ-001", "test_step": "Power-up and shutdown sequence.", "method": "Perform power-up and controlled shutdown per SOP; observe sequence.", "acceptance_criteria": "Press powers up and shuts down without fault.", "expected_result": "Normal start/stop.", "source": "<source: brochure p.3>", "urs_trace": ["URS-001"] },
-      { "id": "OQ-002", "test_step": "HMI navigation and access roles.", "method": "Log in at each defined access level; navigate key screens.", "acceptance_criteria": "Access roles enforce permitted functions; navigation per manual.", "expected_result": "Roles enforced.", "source": "<source: 21 CFR Part 11>", "urs_trace": ["URS-006", "URS-014"] },
-      { "id": "OQ-003", "test_step": "Turret speed at minimum setpoint.", "method": "Set minimum turret speed; measure with calibrated tachometer.", "acceptance_criteria": "Measured speed within ±2% of setpoint; stable.", "expected_result": "Within tolerance.", "source": "<source: brochure p.2>", "urs_trace": ["URS-004"] },
-      { "id": "OQ-004", "test_step": "Turret speed at maximum setpoint.", "method": "Set maximum turret speed; measure with calibrated tachometer.", "acceptance_criteria": "Measured speed within ±2% of setpoint; output consistent with rating.", "expected_result": "Within tolerance.", "source": "<source: brochure p.2>", "urs_trace": ["URS-004"] },
-      { "id": "OQ-005", "test_step": "Main compression force across range.", "method": "Set low, mid and high main-compression setpoints; record indicated vs applied force.", "acceptance_criteria": "Indicated force within tolerance up to 80 kN across range.", "expected_result": "Force tracks setpoint.", "source": "<source: brochure p.2>", "urs_trace": ["URS-003"] },
-      { "id": "OQ-006", "test_step": "Pre-compression force.", "method": "Set pre-compression setpoints; record indicated force.", "acceptance_criteria": "Pre-compression adjustable and stable up to 10 kN.", "expected_result": "Within tolerance.", "source": "<source: brochure p.2>", "urs_trace": ["URS-003"] },
-      { "id": "OQ-007", "test_step": "Fill-depth adjustment range.", "method": "Adjust fill depth across range; verify indicated vs measured.", "acceptance_criteria": "Fill depth adjustable to 18 mm; indication accurate.", "expected_result": "Adjustment confirmed.", "source": "<source: brochure p.2>", "urs_trace": ["URS-005"] },
-      { "id": "OQ-008", "test_step": "Automatic weight control function and reject.", "method": "Run at setpoint; induce out-of-limit weight; observe AWC response and reject.", "acceptance_criteria": "AWC detects deviation and rejects out-of-spec tablets.", "expected_result": "Reject actuates.", "source": "[GAP: ac_tablet_weight]", "urs_trace": ["URS-007"] },
-      { "id": "OQ-009", "test_step": "Alarms, interlocks and E-stop challenge.", "method": "Open an interlocked guard and press E-stop during operation.", "acceptance_criteria": "Machine stops safely; alarm raised and logged.", "expected_result": "Safe stop.", "source": "<source: 21 CFR 211.63>", "urs_trace": ["URS-009"] },
-      { "id": "OQ-010", "test_step": "Data capture / audit trail (partial).", "method": "Make a parameter change; verify it is recorded in the audit trail with user and timestamp.", "acceptance_criteria": "Change captured with attributable, time-stamped entry.", "expected_result": "Audit entry present.", "source": "<source: 21 CFR Part 11>", "urs_trace": ["URS-014"] },
-      { "id": "OQ-011", "test_step": "Reproducibility at target setpoint.", "method": "Run three short cycles at the target setpoint; compare key parameters.", "acceptance_criteria": "Parameters reproducible within tolerance across runs.", "expected_result": "Reproducible.", "source": "<source: EU GMP Annex 15>", "urs_trace": ["URS-001", "URS-004"] }
+      {
+        "id": "OQ-001",
+        "test_step": "Verify power-up sequence.",
+        "method": "Perform power-up of the equipment according to the manufacturer's operating procedure.",
+        "acceptance_criteria": "Equipment powers up in correct sequence without fault.",
+        "expected_result": "Main power indicator lights illuminate; control system boots; HMI displays home screen; no error messages present.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.3>",
+        "urs_trace": [
+          "URS-001",
+          "URS-006"
+        ]
+      },
+      {
+        "id": "OQ-002",
+        "test_step": "Verify shutdown sequence.",
+        "method": "Initiate normal shutdown via HMI and then cut main power.",
+        "acceptance_criteria": "Equipment shuts down in controlled manner without alarms or mechanical stress.",
+        "expected_result": "HMI confirms shutdown; all drives de-energize; no residual motion observed.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.3>",
+        "urs_trace": [
+          "URS-001",
+          "URS-006"
+        ]
+      },
+      {
+        "id": "OQ-003",
+        "test_step": "Verify HMI navigation functionality.",
+        "method": "Navigate through all available screens on the HMI (e.g. operation, settings, diagnostics, batch reports).",
+        "acceptance_criteria": "All HMI screens are accessible and responsive; data fields display correctly.",
+        "expected_result": "User can navigate between screens; all buttons respond; real-time parameters update.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.3>",
+        "urs_trace": [
+          "URS-006"
+        ]
+      },
+      {
+        "id": "OQ-004",
+        "test_step": "Verify access roles and login functionality.",
+        "method": "Attempt login with different user roles (e.g. Operator, Technician, Administrator).",
+        "acceptance_criteria": "Access is restricted per role; only authorized users can modify settings or recipes.",
+        "expected_result": "Each role logs in successfully; permissions match defined access levels; changes only allowed per role.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: 21 CFR 211.68> and <source: brochure p.3>",
+        "urs_trace": [
+          "URS-006",
+          "URS-014"
+        ]
+      },
+      {
+        "id": "OQ-005",
+        "test_step": "Verify minimum turret speed operation.",
+        "method": "Set turret speed to minimum value and run press under no-load condition.",
+        "acceptance_criteria": "Press operates stably at minimum speed without vibration or fault.",
+        "expected_result": "Turret rotates at [GAP: pq_run_speeds] RPM minimum; HMI displays correct speed.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.2> and [GAP: pq_run_speeds]",
+        "urs_trace": [
+          "URS-004"
+        ]
+      },
+      {
+        "id": "OQ-006",
+        "test_step": "Verify maximum turret speed operation.",
+        "method": "Set turret speed to maximum value and run press under no-load condition.",
+        "acceptance_criteria": "Press operates stably at maximum speed without vibration or fault.",
+        "expected_result": "Turret rotates at [GAP: pq_run_speeds] RPM maximum; HMI displays correct speed; output approximates 95,400 tablets/hour.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.2> and [GAP: pq_run_speeds]",
+        "urs_trace": [
+          "URS-004"
+        ]
+      },
+      {
+        "id": "OQ-007",
+        "test_step": "Verify pre-compression force adjustability across range.",
+        "method": "Adjust pre-compression force from minimum to maximum settings and record values on HMI.",
+        "acceptance_criteria": "Pre-compression force is adjustable and displays correctly across the full range.",
+        "expected_result": "Pre-compression force adjustable from 0 to 10 kN; HMI displays accurate force readings.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.2>",
+        "urs_trace": [
+          "URS-003"
+        ]
+      },
+      {
+        "id": "OQ-008",
+        "test_step": "Verify main compression force adjustability across range.",
+        "method": "Adjust main compression force from minimum to maximum settings and record values on HMI.",
+        "acceptance_criteria": "Main compression force is adjustable and displays correctly across the full range.",
+        "expected_result": "Main compression force adjustable from 0 to 80 kN; HMI displays accurate force readings.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.2>",
+        "urs_trace": [
+          "URS-003"
+        ]
+      },
+      {
+        "id": "OQ-009",
+        "test_step": "Verify fill-depth adjustment range.",
+        "method": "Adjust fill depth from minimum to maximum setting using HMI or manual control.",
+        "acceptance_criteria": "Fill depth is adjustable across the full range up to 18 mm.",
+        "expected_result": "Fill depth adjustable from minimum to 18 mm; setting confirmed via scale or calibrated tool.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.2>",
+        "urs_trace": [
+          "URS-005"
+        ]
+      },
+      {
+        "id": "OQ-010",
+        "test_step": "Verify automatic weight control (AWC) function.",
+        "method": "Enable AWC function; simulate out-of-spec tablet weight (via test weight input or manual override).",
+        "acceptance_criteria": "AWC detects weight deviation and adjusts fill depth or rejects tablet.",
+        "expected_result": "System detects out-of-spec weight; adjusts fill depth or triggers rejection mechanism.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.3> and [GAP: ac_tablet_weight]",
+        "urs_trace": [
+          "URS-007"
+        ]
+      },
+      {
+        "id": "OQ-011",
+        "test_step": "Verify reject mechanism during AWC operation.",
+        "method": "Introduce simulated out-of-spec tablet and observe rejection.",
+        "acceptance_criteria": "Out-of-spec tablet is physically rejected from the discharge chute.",
+        "expected_result": "Defective tablet is diverted to reject bin; HMI logs rejection event.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.3> and [GAP: ac_tablet_weight]",
+        "urs_trace": [
+          "URS-007"
+        ]
+      },
+      {
+        "id": "OQ-012",
+        "test_step": "Challenge alarm functionality (e.g. high compression force, low hopper level).",
+        "method": "Simulate alarm conditions per alarm list in manual.",
+        "acceptance_criteria": "Alarms activate with visual and audible indication on HMI.",
+        "expected_result": "HMI displays correct alarm message; sound activates; correct alarm ID shown.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.3>",
+        "urs_trace": [
+          "URS-009"
+        ]
+      },
+      {
+        "id": "OQ-013",
+        "test_step": "Verify safety interlocks (e.g. guard open).",
+        "method": "Open interlocked guard during simulated run (or enable test mode).",
+        "acceptance_criteria": "Press stops immediately; HMI displays interlock trip.",
+        "expected_result": "Drive motors stop; HMI shows 'Guard Open' alarm; restart requires reset and guard closure.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.3> and <source: 21 CFR 211.63>",
+        "urs_trace": [
+          "URS-009"
+        ]
+      },
+      {
+        "id": "OQ-014",
+        "test_step": "Verify emergency stop (E-stop) function.",
+        "method": "Activate E-stop button at each location.",
+        "acceptance_criteria": "All moving parts stop immediately; power is cut to drives.",
+        "expected_result": "Press halts within 1 second; HMI displays E-stop activated; reset required to restart.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.3> and <source: 21 CFR 211.63>",
+        "urs_trace": [
+          "URS-009"
+        ]
+      },
+      {
+        "id": "OQ-015",
+        "test_step": "Verify data capture functionality (batch start/stop, parameters).",
+        "method": "Initiate a batch run; record parameters (speed, forces, fill depth); end batch.",
+        "acceptance_criteria": "Batch data is captured and stored.",
+        "expected_result": "Batch report generated with start/stop time, setpoints, and operator ID.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.3>",
+        "urs_trace": [
+          "URS-006"
+        ]
+      },
+      {
+        "id": "OQ-016",
+        "test_step": "Verify partial audit trail (e.g. parameter change, login/logout).",
+        "method": "Log in, change a parameter, log out.",
+        "acceptance_criteria": "System logs user action with timestamp and user ID.",
+        "expected_result": "Audit trail shows: login, parameter change (old/new value), logout with timestamps.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: 21 CFR 211.68> and <source: 21 CFR Part 11>",
+        "urs_trace": [
+          "URS-014"
+        ]
+      },
+      {
+        "id": "OQ-017",
+        "test_step": "Verify reproducibility of turret speed at setpoint.",
+        "method": "Set turret speed to a defined setpoint (e.g. mid-range); run three times; record actual speed.",
+        "acceptance_criteria": "Actual speed remains within ±2% of setpoint across runs.",
+        "expected_result": "Speed readings consistent across three runs; variation ≤ ±2%.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "[GAP: pq_run_speeds]",
+        "urs_trace": [
+          "URS-004"
+        ]
+      },
+      {
+        "id": "OQ-018",
+        "test_step": "Verify reproducibility of pre-compression force at setpoint.",
+        "method": "Set pre-compression force to mid-range (e.g. 5 kN); run three times; record actual force.",
+        "acceptance_criteria": "Actual force remains within ±2% of setpoint across runs.",
+        "expected_result": "Force readings consistent across three runs; variation ≤ ±2%.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.2>",
+        "urs_trace": [
+          "URS-003"
+        ]
+      },
+      {
+        "id": "OQ-019",
+        "test_step": "Verify reproducibility of main compression force at setpoint.",
+        "method": "Set main compression force to mid-range (e.g. 40 kN); run three times; record actual force.",
+        "acceptance_criteria": "Actual force remains within ±2% of setpoint across runs.",
+        "expected_result": "Force readings consistent across three runs; variation ≤ ±2%.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.2>",
+        "urs_trace": [
+          "URS-003"
+        ]
+      },
+      {
+        "id": "OQ-020",
+        "test_step": "Verify reproducibility of fill depth at setpoint.",
+        "method": "Set fill depth to mid-range (e.g. 9 mm); run three times; measure actual depth.",
+        "acceptance_criteria": "Actual fill depth remains within ±0.1 mm of setpoint across runs.",
+        "expected_result": "Fill depth measurements consistent; variation ≤ ±0.1 mm.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.2>",
+        "urs_trace": [
+          "URS-005"
+        ]
+      }
+    ],
+    "deviation_log": [
+      {
+        "id": "DEV-001",
+        "description": "",
+        "impact": "",
+        "resolution": ""
+      },
+      {
+        "id": "DEV-002",
+        "description": "",
+        "impact": "",
+        "resolution": ""
+      },
+      {
+        "id": "DEV-003",
+        "description": "",
+        "impact": "",
+        "resolution": ""
+      }
+    ],
+    "pre_approval": [
+      {
+        "role": "Prepared by",
+        "name": "",
+        "signature": "",
+        "date": ""
+      },
+      {
+        "role": "Reviewed by",
+        "name": "",
+        "signature": "",
+        "date": ""
+      }
+    ],
+    "post_approval": [
+      {
+        "role": "QA Approval",
+        "name": "",
+        "signature": "",
+        "date": ""
+      }
     ]
   }
 }

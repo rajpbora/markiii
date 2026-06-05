@@ -8,7 +8,11 @@ import type {
 import type { UrsDocument, UrsCategory } from "@/lib/schemas/urs";
 import { URS_CATEGORIES } from "@/lib/schemas/urs";
 import type { QualificationProtocol } from "@/lib/schemas/testScript";
-import type { DocStatus, SignatureRecord } from "@/lib/workflow/stateMachine";
+import type {
+  DocStatus,
+  CollectedSignature,
+  RequiredApprover,
+} from "@/lib/workflow/stateMachine";
 import { Download } from "lucide-react";
 import { StatusBadge } from "@/components/workflow/StatusBadge";
 import { DocField, GenBlock } from "./DocField";
@@ -42,7 +46,8 @@ export interface FormViewEditorProps {
   content: DocumentContent;
   fieldEditability: FieldEditabilityMap;
   role: string;
-  signature: SignatureRecord | null;
+  signatures: CollectedSignature[];
+  requiredApprovers?: RequiredApprover[];
   edits: Record<string, string>;
   onEditChange: (path: string, value: string) => void;
   onEditCommit: (path: string, label: string) => void;
@@ -64,7 +69,8 @@ export function FormViewEditor(props: FormViewEditorProps) {
     content,
     fieldEditability,
     role,
-    signature,
+    signatures,
+    requiredApprovers,
     signing,
     onSign,
     review,
@@ -107,7 +113,14 @@ export function FormViewEditor(props: FormViewEditorProps) {
           <span>
             Rev{" "}
             <span className="mono-id text-ink-secondary">
-              0.1 · {signature ? "SIGNED" : "DRAFT"}
+              0.1 ·{" "}
+              {requiredApprovers && requiredApprovers.length > 0
+                ? signatures.length >= requiredApprovers.length
+                  ? "SIGNED"
+                  : "DRAFT"
+                : signatures.length > 0
+                  ? "SIGNED"
+                  : "DRAFT"}
             </span>
           </span>
         </div>
@@ -132,7 +145,8 @@ export function FormViewEditor(props: FormViewEditorProps) {
 
       <SignatureBlock
         role={role}
-        signature={signature}
+        signatures={signatures}
+        requiredApprovers={requiredApprovers}
         onSign={onSign}
         signing={signing}
       />

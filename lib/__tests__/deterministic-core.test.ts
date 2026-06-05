@@ -9,11 +9,16 @@ import {
   dependentsOf,
   isActivatable,
 } from "../workflow/dag";
-import { deriveInitialState, sign, returnDoc } from "../workflow/stateMachine";
+import {
+  deriveInitialState,
+  sign,
+  returnDoc,
+  assignApprovers,
+} from "../workflow/stateMachine";
 
 const rb = rawRulebook as unknown as Rulebook;
 const activity = rb.activities[0];
-const SIGNER = { name: "RJ Bora", role: "Validation Lead" };
+const SIGNER = { userId: "rj-bora", name: "RJ Bora", role: "Validation Lead" };
 const FIXED_NOW = () => "2026-06-04T10:42:00.000Z";
 
 describe("rulebook", () => {
@@ -101,10 +106,11 @@ describe("state machine", () => {
   });
 
   it("sign(URS) activates IQ ONLY — never deferred DQ/CSV, never skip-ahead", () => {
-    const s0 = deriveInitialState(dag);
+    const s0 = assignApprovers(deriveInitialState(dag), "urs", [SIGNER]);
     const s1 = sign(s0, "urs", SIGNER, dag, FIXED_NOW);
     expect(s1.docs.urs.status).toBe("Signed");
-    expect(s1.docs.urs.signature?.signedAt).toBe("2026-06-04T10:42:00.000Z");
+    expect(s1.docs.urs.signatures).toHaveLength(1);
+    expect(s1.docs.urs.signatures[0].signedAt).toBe("2026-06-04T10:42:00.000Z");
     expect(s1.docs.iq.status).toBe("Active");
     expect(s1.docs.dq.status).toBe("Locked"); // deferred — NOT activated
     expect(s1.docs.csv.status).toBe("Locked");
@@ -117,21 +123,29 @@ describe("state machine", () => {
   });
 
   it("full chain unlocks step by step (URS->IQ->OQ->PQ)", () => {
+    // Each doc gets its required approver assigned once it's actionable, then signed.
     let s = deriveInitialState(dag);
+    s = assignApprovers(s, "urs", [SIGNER]);
     s = sign(s, "urs", SIGNER, dag, FIXED_NOW);
+    s = assignApprovers(s, "iq", [SIGNER]);
     s = sign(s, "iq", SIGNER, dag, FIXED_NOW);
     expect(s.docs.oq.status).toBe("Active");
+    s = assignApprovers(s, "oq", [SIGNER]);
     s = sign(s, "oq", SIGNER, dag, FIXED_NOW);
     expect(s.docs.pq.status).toBe("Active");
     expect(s.docs.rtm.status).toBe("Locked"); // pq still unsigned
+    s = assignApprovers(s, "pq", [SIGNER]);
     s = sign(s, "pq", SIGNER, dag, FIXED_NOW);
     expect(s.docs.rtm.status).toBe("Active"); // all of urs/iq/oq/pq signed
   });
 
   it("returnDoc(URS) re-locks downstream and clears their signatures", () => {
     let s = deriveInitialState(dag);
+    s = assignApprovers(s, "urs", [SIGNER]);
     s = sign(s, "urs", SIGNER, dag, FIXED_NOW);
+    s = assignApprovers(s, "iq", [SIGNER]);
     s = sign(s, "iq", SIGNER, dag, FIXED_NOW);
+    s = assignApprovers(s, "oq", [SIGNER]);
     s = sign(s, "oq", SIGNER, dag, FIXED_NOW);
     const r = returnDoc(s, "urs", "spec error found in compression range", dag);
     expect(r.docs.urs.status).toBe("Returned");
@@ -139,7 +153,7 @@ describe("state machine", () => {
     for (const id of ["iq", "oq", "pq", "rtm", "vsr"]) {
       expect(r.docs[id].status).toBe("Locked");
     }
-    expect(r.docs.iq.signature).toBeNull();
+    expect(r.docs.iq.signatures).toHaveLength(0);
     expect(r.docs.dq.isDeferred).toBe(true); // deferred untouched
     expect(r.signedOrder).toEqual([]);
   });

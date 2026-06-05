@@ -77,10 +77,16 @@ export function SpecGate({
     let cancelled = false;
     (async () => {
       try {
+        // If the intake step uploaded a brochure/manual, extract from that text
+        // (Nebius, no web_search) instead of discovering online.
+        const uploadedText =
+          typeof window !== "undefined"
+            ? window.sessionStorage.getItem(`qf-brochure-text-${runId}`) ?? undefined
+            : undefined;
         const res = await fetch("/api/discover-brochure", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ runId }),
+          body: JSON.stringify({ runId, uploadedText }),
         });
         const data = await res.json();
         if (cancelled) return;
@@ -89,6 +95,9 @@ export function SpecGate({
         } else {
           applyPayload(data);
           setSourceNote(data.source === "fixture" ? "offline (cached fixture)" : data.source ?? null);
+          if (uploadedText) window.sessionStorage.removeItem(`qf-brochure-text-${runId}`);
+          // Kick off the per-equipment qualification profile (generalization).
+          if (!data.disambiguation) triggerProfile();
         }
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : "Discovery failed");
@@ -101,6 +110,16 @@ export function SpecGate({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Generate the per-equipment QualificationProfile (idempotent, fire-and-forget).
+  // Its spec_fields / gap_questions / IQ-OQ-PQ items drive downstream generation.
+  function triggerProfile() {
+    fetch("/api/generate-profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ runId }),
+    }).catch(() => {});
+  }
 
   function applyPayload(data: {
     spec: EquipmentSpec;
@@ -159,6 +178,7 @@ export function SpecGate({
       else {
         applyPayload(data);
         setSourceNote(data.source === "fixture" ? "offline (cached fixture)" : data.source ?? null);
+        if (!data.disambiguation) triggerProfile();
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Extraction failed");

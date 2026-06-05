@@ -1,15 +1,23 @@
 {
   "docId": "pq",
   "content": {
+    "kind": "protocol",
     "doc_id": "pq",
-    "title": "Performance Qualification Protocol — Sejong GRC-18 Rotary Tablet Press",
-    "objective": "To verify and document that the Sejong GRC-18 rotary tablet press consistently produces tablets meeting the product specification under routine production conditions, using the defined product/recipe across the qualified speed range.",
-    "scope": "This PQ covers production runs at minimum, target and maximum speed and/or three consecutive batches using the defined test material, with sampling and testing for tablet weight & RSD, hardness, thickness, friability, disintegration and content uniformity against the product specification / USP.",
-    "prerequisites": "OQ complete and approved.",
+    "title": "Performance Qualification (PQ) Protocol for Sejong Pharmatech GRC-18 Rotary Tablet Press",
+    "objective": "To verify that the Sejong Pharmatech GRC-18 rotary tablet press consistently produces tablets meeting predefined product quality attributes under normal production conditions, including at minimum, target, and maximum operational speeds, or over three consecutive batches as defined by site requirements. The performance is evaluated against established acceptance criteria derived from product specifications and USP standards.",
+    "scope": "This protocol applies to the Sejong Pharmatech GRC-18 rotary tablet press (Asset Tag: [GAP: asset tag], Serial Number: [GAP: serial number]) located at [GAP: facility location]. The PQ evaluates equipment performance using a representative formulation under defined production parameters. All testing is conducted post successful completion of Installation and Operational Qualification (IQ/OQ).",
+    "prerequisites": "IQ and OQ for the GRC-18 tablet press have been completed and formally approved.",
     "references": [
-      "URS — Sejong GRC-18 Rotary Tablet Press",
-      "Approved OQ protocol (executed)",
-      "Product specification / USP monographs; EU GMP Annex 15"
+      "Sejong Pharmatech GRC-18 Brochure",
+      "URS for GRC-18 Tablet Press",
+      "USP <905> Uniformity of Dosage Units",
+      "USP <41> Balances",
+      "USP <1217> Tablet Disintegration",
+      "USP <1216> Tablet Friability",
+      "21 CFR Part 211",
+      "EU GMP Annex 15",
+      "GAMP 5",
+      "ASTM E2500-25"
     ],
     "system_identification": {
       "manufacturer": "Sejong Pharmatech Co., Ltd.",
@@ -18,16 +26,258 @@
       "asset_tag": "[GAP: asset tag]"
     },
     "test_cases": [
-      { "id": "PQ-001", "test_step": "Confirm test material and recipe.", "method": "Verify the test material and recipe/formulation reference against the PQ plan.", "acceptance_criteria": "Approved test material and recipe in use.", "expected_result": "Material/recipe confirmed.", "source": "[GAP: pq_recipe_ref]", "urs_trace": ["URS-008"] },
-      { "id": "PQ-002", "test_step": "Production run at minimum speed.", "method": "Run a batch at minimum qualified turret speed per recipe; collect samples per the sampling plan.", "acceptance_criteria": "Run completes; samples collected per plan.", "expected_result": "Batch completed.", "source": "[GAP: pq_run_speeds]", "urs_trace": ["URS-004", "URS-008"] },
-      { "id": "PQ-003", "test_step": "Production run at target speed.", "method": "Run a batch at target turret speed per recipe; collect samples.", "acceptance_criteria": "Run completes; samples collected per plan.", "expected_result": "Batch completed.", "source": "[GAP: pq_run_speeds]", "urs_trace": ["URS-004", "URS-008"] },
-      { "id": "PQ-004", "test_step": "Production run at maximum speed.", "method": "Run a batch at maximum qualified turret speed per recipe; collect samples.", "acceptance_criteria": "Run completes; samples collected per plan.", "expected_result": "Batch completed.", "source": "[GAP: pq_run_speeds]", "urs_trace": ["URS-004", "URS-008"] },
-      { "id": "PQ-005", "test_step": "Tablet weight and RSD.", "method": "Weigh sampled tablets; calculate mean and RSD.", "acceptance_criteria": "Mean weight and RSD within product specification.", "expected_result": "Within spec.", "source": "[GAP: ac_tablet_weight]", "urs_trace": ["URS-007", "URS-008"] },
-      { "id": "PQ-006", "test_step": "Hardness.", "method": "Test sampled tablets on a calibrated hardness tester.", "acceptance_criteria": "Hardness within product specification.", "expected_result": "Within spec.", "source": "[GAP: ac_hardness]", "urs_trace": ["URS-008"] },
-      { "id": "PQ-007", "test_step": "Thickness.", "method": "Measure tablet thickness with a calibrated gauge.", "acceptance_criteria": "Thickness within product specification.", "expected_result": "Within spec.", "source": "[GAP: ac_thickness]", "urs_trace": ["URS-008"] },
-      { "id": "PQ-008", "test_step": "Friability.", "method": "Perform friability test per USP <1216>.", "acceptance_criteria": "Friability within product specification (e.g. ≤ 1.0%).", "expected_result": "Within spec.", "source": "[GAP: ac_friability]", "urs_trace": ["URS-008"] },
-      { "id": "PQ-009", "test_step": "Disintegration.", "method": "Perform disintegration test per USP <701>.", "acceptance_criteria": "Disintegration time within product specification.", "expected_result": "Within spec.", "source": "[GAP: ac_disintegration]", "urs_trace": ["URS-008"] },
-      { "id": "PQ-010", "test_step": "Content uniformity.", "method": "Test content uniformity per USP <905> on sampled tablets.", "acceptance_criteria": "Content uniformity meets the product specification.", "expected_result": "Within spec.", "source": "[GAP: ac_content_uniformity]", "urs_trace": ["URS-008"] }
+      {
+        "id": "PQ-001",
+        "test_step": "Prepare the GRC-18 tablet press for PQ runs using the specified formulation and tooling.",
+        "method": "Install D / Euro-D tooling. Load the approved PQ recipe into the HMI. Prime the feed system with [GAP: pq_test_material]. Perform pre-run checks including lubrication, dust extraction, and safety interlocks.",
+        "acceptance_criteria": "Tooling is correctly installed. Recipe is loaded without error. Equipment is ready for operation with all subsystems functional.",
+        "expected_result": "The press is properly set up and ready for production runs.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.2>; <source: URS-002>; <source: URS-006>",
+        "urs_trace": [
+          "URS-002",
+          "URS-006"
+        ]
+      },
+      {
+        "id": "PQ-002",
+        "test_step": "Conduct [GAP: pq_num_batches] production runs at minimum, target, and maximum speeds as defined in [GAP: pq_run_speeds].",
+        "method": "Execute each run using batch size of [GAP: pq_batch_size]. Record actual turret speed, compression forces, and runtime. Monitor system alarms and reject counts via HMI.",
+        "acceptance_criteria": "Equipment operates stably across all specified speeds without unplanned stops or critical alarms.",
+        "expected_result": "Three consecutive batches are successfully produced at each defined speed condition.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.2>; <source: URS-004>; [GAP: pq_run_speeds]; [GAP: pq_num_batches]",
+        "urs_trace": [
+          "URS-004"
+        ]
+      },
+      {
+        "id": "PQ-003",
+        "test_step": "Sample tablets during each run for weight variation and calculate RSD.",
+        "method": "At start, middle, and end of each run, collect 30 tablets. Weigh individually using calibrated balance per USP <41>. Calculate average weight and RSD.",
+        "acceptance_criteria": "Average tablet weight and RSD shall meet [GAP: ac_tablet_weight] per product specification.",
+        "expected_result": "All samples meet the acceptance criteria for weight and RSD.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: URS-008>; [GAP: ac_tablet_weight]",
+        "urs_trace": [
+          "URS-008"
+        ]
+      },
+      {
+        "id": "PQ-004",
+        "test_step": "Measure tablet hardness from each batch.",
+        "method": "From each sampling point, select 10 tablets. Test hardness using calibrated hardness tester. Record average and range.",
+        "acceptance_criteria": "Average hardness shall be within [GAP: ac_hardness] as per product specification.",
+        "expected_result": "Hardness values meet acceptance criteria for all batches.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: URS-008>; [GAP: ac_hardness]",
+        "urs_trace": [
+          "URS-008"
+        ]
+      },
+      {
+        "id": "PQ-005",
+        "test_step": "Measure tablet thickness from each batch.",
+        "method": "Using calibrated micrometer, measure thickness of 10 tablets per sampling point. Record average and range.",
+        "acceptance_criteria": "Average thickness shall be within [GAP: ac_thickness] per product specification.",
+        "expected_result": "Thickness values meet acceptance criteria for all batches.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: URS-008>; [GAP: ac_thickness]",
+        "urs_trace": [
+          "URS-008"
+        ]
+      },
+      {
+        "id": "PQ-006",
+        "test_step": "Perform friability testing on tablets from each batch.",
+        "method": "Weigh 6.5 g of tablets (or equivalent to 10 tablets if >650 mg). Run friability test per USP <1216> for 100 revolutions. Re-weigh and calculate weight loss.",
+        "acceptance_criteria": "Weight loss shall not exceed [GAP: ac_friability] as per product specification.",
+        "expected_result": "Friability results are within acceptable limits for all batches.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: URS-008>; <source: USP <1216>>; [GAP: ac_friability]",
+        "urs_trace": [
+          "URS-008"
+        ]
+      },
+      {
+        "id": "PQ-007",
+        "test_step": "Perform disintegration testing on tablets from each batch.",
+        "method": "Select 6 tablets from each batch. Conduct disintegration test per USP <1217> using appropriate medium and conditions.",
+        "acceptance_criteria": "All tablets shall disintegrate within [GAP: ac_disintegration] as per product specification.",
+        "expected_result": "Disintegration times meet acceptance criteria for all batches.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: URS-008>; <source: USP <1217>>; [GAP: ac_disintegration]",
+        "urs_trace": [
+          "URS-008"
+        ]
+      },
+      {
+        "id": "PQ-008",
+        "test_step": "Perform content uniformity testing on tablets from each batch.",
+        "method": "From each batch, collect 10 individual tablets at start, middle, and end of run. Analyze active ingredient content using validated analytical method.",
+        "acceptance_criteria": "Results shall meet USP <905> acceptance criteria and [GAP: ac_content_uniformity] per product specification.",
+        "expected_result": "All content uniformity results meet acceptance criteria.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: URS-008>; <source: USP <905>>; [GAP: ac_content_uniformity]",
+        "urs_trace": [
+          "URS-008"
+        ]
+      },
+      {
+        "id": "PQ-009",
+        "test_step": "Verify automatic weight control (AWC) system function during production.",
+        "method": "Monitor AWC system during runs. Record adjustments made to fill depth and number of rejected tablets. Review HMI logs for weight trend and rejection events.",
+        "acceptance_criteria": "AWC system actively maintains tablet weight within set limits and rejects out-of-spec tablets as per URS-007.",
+        "expected_result": "AWC system functions as intended with documented adjustments and rejections.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.3>; <source: URS-007>",
+        "urs_trace": [
+          "URS-007"
+        ]
+      },
+      {
+        "id": "PQ-010",
+        "test_step": "Verify electronic records, audit trail, and access control during PQ runs.",
+        "method": "Log in using defined user roles. Execute batch runs. Review audit trail for critical actions (recipe load, parameter change, batch start/stop). Confirm data cannot be altered without trace.",
+        "acceptance_criteria": "System complies with 21 CFR Part 11 and EU GMP Annex 11 requirements for electronic records and signatures.",
+        "expected_result": "Audit trail is complete, secure, and captures all critical events. Access control prevents unauthorized changes.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: URS-006>; <source: URS-014>; <source: 21 CFR Part 11>; <source: EU GMP Annex 11>",
+        "urs_trace": [
+          "URS-006",
+          "URS-014"
+        ]
+      },
+      {
+        "id": "PQ-011",
+        "test_step": "Verify safety systems during operation.",
+        "method": "Simulate activation of emergency stop. Attempt to operate with interlocked guards open. Confirm motor stops and cannot restart until reset.",
+        "acceptance_criteria": "Emergency stop and interlocked guards function as required per 21 CFR 211.63.",
+        "expected_result": "Equipment stops immediately upon E-stop activation. Operation is prevented when guards are open.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.3>; <source: URS-009>; <source: 21 CFR 211.63>",
+        "urs_trace": [
+          "URS-009"
+        ]
+      },
+      {
+        "id": "PQ-012",
+        "test_step": "Verify dust extraction system performance.",
+        "method": "Inspect forced-air dust extraction ports during operation. Confirm connection to site HVAC/exhaust and visible airflow.",
+        "acceptance_criteria": "Dust extraction system is operational and effectively removes dust from compression zone.",
+        "expected_result": "No visible dust accumulation; extraction system is functional.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.3>; <source: URS-010>",
+        "urs_trace": [
+          "URS-010"
+        ]
+      },
+      {
+        "id": "PQ-013",
+        "test_step": "Verify centralized lubrication system operation.",
+        "method": "Inspect lubrication lines and points during and after runs. Confirm automatic cycling per programmed intervals.",
+        "acceptance_criteria": "Lubrication system delivers oil to all required points without leaks or blockages.",
+        "expected_result": "Lubrication system functions as designed.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.3>",
+        "urs_trace": []
+      },
+      {
+        "id": "PQ-014",
+        "test_step": "Review batch reports generated by the HMI.",
+        "method": "Print or export batch report for each run. Verify inclusion of parameters: speed, compression forces, runtime, reject count, AWC adjustments, operator, timestamp.",
+        "acceptance_criteria": "Batch reports are complete, accurate, and compliant with URS-006.",
+        "expected_result": "All batch reports contain required data and are securely stored.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.3>; <source: URS-006>",
+        "urs_trace": [
+          "URS-006"
+        ]
+      }
+    ],
+    "deviation_log": [
+      {
+        "id": "DEV-001",
+        "description": "",
+        "impact": "",
+        "resolution": ""
+      },
+      {
+        "id": "DEV-002",
+        "description": "",
+        "impact": "",
+        "resolution": ""
+      },
+      {
+        "id": "DEV-003",
+        "description": "",
+        "impact": "",
+        "resolution": ""
+      }
+    ],
+    "pre_approval": [
+      {
+        "role": "Prepared by",
+        "name": "",
+        "signature": "",
+        "date": ""
+      },
+      {
+        "role": "Reviewed by",
+        "name": "",
+        "signature": "",
+        "date": ""
+      }
+    ],
+    "post_approval": [
+      {
+        "role": "QA Approval",
+        "name": "",
+        "signature": "",
+        "date": ""
+      }
     ]
   }
 }

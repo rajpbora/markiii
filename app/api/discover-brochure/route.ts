@@ -16,9 +16,14 @@ export const maxDuration = 120;
  */
 export async function POST(req: Request) {
   let runId = "";
+  let uploadedText: string | undefined;
   try {
-    const body = (await req.json()) as { runId?: unknown };
+    const body = (await req.json()) as { runId?: unknown; uploadedText?: unknown };
     runId = typeof body.runId === "string" ? body.runId : "";
+    uploadedText =
+      typeof body.uploadedText === "string" && body.uploadedText.trim()
+        ? body.uploadedText
+        : undefined;
   } catch {
     return NextResponse.json({ error: "Expected JSON body { runId }" }, { status: 400 });
   }
@@ -40,14 +45,20 @@ export async function POST(req: Request) {
     return NextResponse.json({ ...existing, source: "locked", reused: true });
   }
 
-  const result = await discoverSpec({ freeText: run.intake_text ?? undefined });
+  // When the user uploaded a brochure/manual, extract from THAT (Nebius, no web_search);
+  // otherwise fall back to live web_search discovery.
+  const result = await discoverSpec({ freeText: run.intake_text ?? undefined, uploadedText });
   const field_status = deriveFieldStatus(result);
   await upsertDraftSpec(runId, { ...result, field_status });
   await appendAudit(runId, {
     actor: "agent:discoverer",
     action: "discover_brochure",
     target: result.brochure_url ?? undefined,
-    detail: { source: result.source, hasDisambiguation: Boolean(result.disambiguation) },
+    detail: {
+      source: result.source,
+      fromUpload: Boolean(uploadedText),
+      hasDisambiguation: Boolean(result.disambiguation),
+    },
   });
 
   return NextResponse.json({

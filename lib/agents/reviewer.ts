@@ -1,7 +1,6 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import type Anthropic from "@anthropic-ai/sdk";
-import { getAnthropic, hasAnthropicEnv, MODEL_FAST } from "../clients/anthropic";
+import { hasNebiusEnv, nebiusToolCall, NEBIUS_MODEL_FAST } from "../clients/nebius";
 import type { DocumentContent, GeneratedDocId } from "../schemas/document";
 import type { UrsDocument } from "../schemas/urs";
 import type { QualificationProtocol } from "../schemas/testScript";
@@ -19,7 +18,7 @@ import {
 // flags 21 CFR Part 11 for the deferred control-system/CSV work.
 //
 // Same machinery as the drafter (lib/agents/drafter.ts): a forced single `emit_review`
-// tool call on MODEL_FAST under a hard wall-clock budget, validated on our side, with a
+// tool call on NEBIUS_MODEL_FAST under a hard wall-clock budget, validated on our side, with a
 // cached fixture write-through (live) / read (no key or error) so the demo runs offline
 // (golden rule #7). The reviewer NEVER invents requirements — it judges only the supplied
 // document (golden rule #6); the rubric of what the standards expect lives in the prompt.
@@ -36,7 +35,7 @@ export interface ReviewResult {
   model: string;
 }
 
-const LIVE_BUDGET_MS = 45_000; // a fast Sonnet checklist pass
+const LIVE_BUDGET_MS = 45_000; // a fast checklist pass
 const fixturePath = (docId: GeneratedDocId) =>
   join(process.cwd(), "data", "fixtures", `sejong-${docId}-review.json`);
 
@@ -188,40 +187,16 @@ async function writeReviewFixture(review: ComplianceReview): Promise<void> {
 
 // ── Live review ──────────────────────────────────────────────────────────────────────
 
-function findEmitInput(content: Anthropic.ContentBlock[]): unknown | null {
-  for (const block of content) {
-    if (block.type === "tool_use" && block.name === "emit_review") return block.input;
-  }
-  return null;
-}
+async function liveReview(ctx: ReviewContext): Promise<ComplianceReview | null> {
+  const emitted = await nebiusToolCall({
+    model: NEBIUS_MODEL_FAST,
+    system: systemPrompt(ctx.docId),
+    user: userPrompt(ctx),
+    toolName: "emit_review",
+    parameters: buildComplianceJsonSchema() as Record<string, unknown>,
+    timeoutMs: LIVE_BUDGET_MS,
+  });
 
-async function liveReview(
-  ctx: ReviewContext,
-  signal: AbortSignal,
-): Promise<ComplianceReview | null> {
-  const client = getAnthropic();
-  const tool: Anthropic.Tool = {
-    name: "emit_review",
-    description: "Return the structured compliance review.",
-    input_schema: buildComplianceJsonSchema() as Anthropic.Tool.InputSchema,
-  };
-
-  const res = await client.messages.create(
-    {
-      model: MODEL_FAST,
-      max_tokens: 4096,
-      system: [
-        { type: "text", text: systemPrompt(ctx.docId), cache_control: { type: "ephemeral" } },
-      ],
-      tools: [tool],
-      tool_choice: { type: "tool", name: "emit_review" },
-      messages: [{ role: "user", content: userPrompt(ctx) }],
-    },
-    { signal },
-  );
-
-  const emitted = findEmitInput(res.content);
-  if (!emitted) return null;
   const review = validateComplianceReview(ctx.docId, emitted);
   await writeReviewFixture(review).catch(() => {});
   return review;
@@ -232,24 +207,20 @@ async function liveReview(
  * error / empty-tool-call, fall back to the cached fixture so the demo always completes.
  */
 export async function reviewDocument(ctx: ReviewContext): Promise<ReviewResult> {
-  if (!hasAnthropicEnv()) {
+  if (!hasNebiusEnv()) {
     const fx = await loadReviewFixture(ctx.docId);
-    if (fx) return { review: fx, source: "fixture", model: MODEL_FAST };
+    if (fx) return { review: fx, source: "fixture", model: NEBIUS_MODEL_FAST };
     throw new Error(`reviewDocument: no API key and no fixture for "${ctx.docId}".`);
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), LIVE_BUDGET_MS);
   try {
-    const live = await liveReview(ctx, controller.signal);
-    if (live) return { review: live, source: "live", model: MODEL_FAST };
+    const live = await liveReview(ctx);
+    if (live) return { review: live, source: "live", model: NEBIUS_MODEL_FAST };
   } catch {
-    // aborted / network / parse error — fall through to the fixture
-  } finally {
-    clearTimeout(timer);
+    // timeout / network / parse error — fall through to the fixture
   }
 
   const fx = await loadReviewFixture(ctx.docId);
-  if (fx) return { review: fx, source: "fixture", model: MODEL_FAST };
+  if (fx) return { review: fx, source: "fixture", model: NEBIUS_MODEL_FAST };
   throw new Error(`reviewDocument: live review failed and no fixture for "${ctx.docId}".`);
 }

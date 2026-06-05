@@ -17,14 +17,25 @@ export type DocStatus =
   | "Signed"
   | "Returned";
 
+// Back-compat alias: a "signer" is just the identity tuple presented at sign time.
 export interface Signer {
+  userId: string;
   name: string;
   role: string;
 }
 
-export interface SignatureRecord {
-  docId: DocId;
-  signer: Signer;
+/** A person who MUST sign a document before it advances. */
+export interface RequiredApprover {
+  userId: string;
+  name: string;
+  role: string;
+}
+
+/** A signature actually captured from one approver. */
+export interface CollectedSignature {
+  userId: string;
+  name: string;
+  role: string;
   signedAt: string; // ISO 8601
 }
 
@@ -32,7 +43,8 @@ export interface DocState {
   id: DocId;
   status: DocStatus;
   isDeferred: boolean;
-  signature: SignatureRecord | null;
+  requiredApprovers: RequiredApprover[];
+  signatures: CollectedSignature[];
   returnedReason: string | null;
 }
 
@@ -66,7 +78,8 @@ export function deriveInitialState(dag: Dag): WorkflowState {
       id,
       status: isActivatable(dag, id, empty) ? "Active" : "Locked",
       isDeferred: node.isDeferred,
-      signature: null,
+      requiredApprovers: [],
+      signatures: [],
       returnedReason: null,
     };
   }
@@ -74,10 +87,13 @@ export function deriveInitialState(dag: Dag): WorkflowState {
 }
 
 /**
- * Approve & Sign — the gate. Flips docId to Signed (+ SignatureRecord), then
- * activates any dependent whose full prerequisite set is now Signed AND which is
- * not deferred. Throws if the doc is Locked or Deferred; idempotent if already
- * Signed. Pure/immutable.
+ * Approve & Sign — the gate (multi-approver / all-must-sign). One assigned
+ * approver signs at a time; the doc flips to Signed — and activates its
+ * dependents — only once EVERY requiredApprover has signed (in any order).
+ *
+ * Throws if the doc is unknown / deferred / Locked, if the doc has no assigned
+ * approvers, or if `signer` is not among them. Idempotent PER APPROVER (signing
+ * twice by the same userId is a no-op). Pure/immutable.
  */
 export function sign(
   state: WorkflowState,
@@ -94,13 +110,44 @@ export function sign(
   if (current.status === "Locked") {
     throw new Error(`sign: "${docId}" is Locked — prerequisites are unsigned`);
   }
-  if (current.status === "Signed") return state; // idempotent no-op
+
+  // Idempotent per approver: already captured this signer -> no-op.
+  if (current.signatures.some((s) => s.userId === signer.userId)) return state;
+
+  if (current.requiredApprovers.length === 0) {
+    throw new Error(
+      `sign: ${docId} has no assigned approvers — assign approvers first`,
+    );
+  }
+  if (!current.requiredApprovers.some((r) => r.userId === signer.userId)) {
+    throw new Error(`sign: ${signer.userId} is not an assigned approver of ${docId}`);
+  }
+
+  const signatures: CollectedSignature[] = [
+    ...current.signatures,
+    {
+      userId: signer.userId,
+      name: signer.name,
+      role: signer.role,
+      signedAt: now(),
+    },
+  ];
+  const allSigned = current.requiredApprovers.every((r) =>
+    signatures.some((s) => s.userId === r.userId),
+  );
 
   const docs = cloneDocs(state);
+
+  if (!allSigned) {
+    // Partial: collect the signature, mark Awaiting; do NOT advance the DAG.
+    docs[docId] = { ...docs[docId], status: "AwaitingSignature", signatures };
+    return { docs, signedOrder: state.signedOrder };
+  }
+
   docs[docId] = {
     ...docs[docId],
     status: "Signed",
-    signature: { docId, signer, signedAt: now() },
+    signatures,
     returnedReason: null,
   };
 
@@ -114,6 +161,25 @@ export function sign(
   }
 
   return { docs, signedOrder: [...state.signedOrder, docId] };
+}
+
+/**
+ * Assign (replace) the set of required approvers for a document. Resets any
+ * collected signatures so the new roster signs cleanly. Pure/immutable.
+ */
+export function assignApprovers(
+  state: WorkflowState,
+  docId: DocId,
+  approvers: RequiredApprover[],
+): WorkflowState {
+  if (!state.docs[docId]) throw new Error(`assignApprovers: unknown doc "${docId}"`);
+  const docs = cloneDocs(state);
+  docs[docId] = {
+    ...docs[docId],
+    requiredApprovers: approvers.map((a) => ({ ...a })),
+    signatures: [],
+  };
+  return { docs, signedOrder: state.signedOrder };
 }
 
 /**
@@ -135,7 +201,7 @@ export function returnDoc(
   docs[docId] = {
     ...docs[docId],
     status: "Returned",
-    signature: null,
+    signatures: [], // cleared — the same approvers must re-sign after rework
     returnedReason: reason,
   };
 
@@ -148,7 +214,7 @@ export function returnDoc(
     const d = docs[id];
     if (!d || d.isDeferred) continue;
     if (d.status !== "Locked") {
-      docs[id] = { ...d, status: "Locked", signature: null, returnedReason: null };
+      docs[id] = { ...d, status: "Locked", signatures: [], returnedReason: null };
     }
     for (const next of dag.nodes.get(id)?.dependents ?? []) stack.push(next);
   }

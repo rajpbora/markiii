@@ -1,15 +1,21 @@
 {
   "docId": "iq",
   "content": {
+    "kind": "protocol",
     "doc_id": "iq",
-    "title": "Installation Qualification Protocol — Sejong GRC-18 Rotary Tablet Press",
-    "objective": "To verify and document that the Sejong GRC-18 rotary tablet press is received, installed and connected in accordance with the manufacturer's specifications, approved drawings and the URS, and that all supporting documentation, components, utilities, calibration and safety features are present and correct prior to operational qualification.",
-    "scope": "This IQ covers documentation and certificates, component and installation verification, utility connections, instrument calibration status, installed software/firmware, and safety features for the GRC-18 at its installed location.",
-    "prerequisites": "URS approved. Equipment delivered and uncrated; site utilities available.",
+    "title": "Installation Qualification (IQ) Protocol for Sejong Pharmatech GRC-18 Rotary Tablet Press",
+    "objective": "To verify that the Sejong Pharmatech GRC-18 rotary tablet press has been correctly installed, all required documentation is available, utilities are properly connected, components are correctly installed, and the system meets the installation requirements specified in the User Requirement Specification (URS).",
+    "scope": "This IQ protocol applies to the installation of the Sejong Pharmatech GRC-18 rotary tablet press located at [GAP: installation_location]. It covers verification of documentation, component installation, utility connections, calibration status, software/firmware version, and safety features. Execution of this protocol assumes the equipment is installed and ready for qualification.",
+    "prerequisites": "Equipment installation completed per manufacturer guidelines; site utilities connected; all documentation received; prerequisite SOPs in place or under development [GAP: sop_status].",
     "references": [
-      "URS — Sejong GRC-18 Rotary Tablet Press",
-      "Purchase order and supplier documentation",
-      "EU GMP Annex 15; GAMP 5 (2nd Ed); 21 CFR 211.63"
+      "URS Document v1.0",
+      "Sejong Pharmatech GRC-18 Brochure",
+      "EU GMP Annex 15",
+      "GAMP 5",
+      "ASTM E2500-25",
+      "21 CFR Part 211",
+      "21 CFR Part 11",
+      "EU GMP Annex 11"
     ],
     "system_identification": {
       "manufacturer": "Sejong Pharmatech Co., Ltd.",
@@ -18,16 +24,334 @@
       "asset_tag": "[GAP: asset tag]"
     },
     "test_cases": [
-      { "id": "IQ-001", "test_step": "Verify operation & maintenance manuals are present.", "method": "Visually confirm manuals supplied and listed on the documentation index.", "acceptance_criteria": "O&M manuals present and current.", "expected_result": "Manuals present.", "source": "<source: EU GMP Annex 15>", "urs_trace": ["URS-015"] },
-      { "id": "IQ-002", "test_step": "Verify calibration certificates for installed instruments.", "method": "Review supplied calibration certificates against the instrument list.", "acceptance_criteria": "Valid, in-date calibration certificates for all GxP instruments.", "expected_result": "Certificates present and in date.", "source": "<source: EU GMP Annex 15>", "urs_trace": ["URS-015"] },
-      { "id": "IQ-003", "test_step": "Verify material certificates for product-contact parts.", "method": "Review material/316L certificates for product-contact components.", "acceptance_criteria": "Documented product-contact material confirmed by certificate.", "expected_result": "Material certificate confirms product-contact specification.", "source": "[GAP: product_contact_material]", "urs_trace": ["URS-011"] },
-      { "id": "IQ-004", "test_step": "Verify turret station count and tooling type.", "method": "Inspect the turret; count stations and confirm tooling format.", "acceptance_criteria": "18 stations; D / Euro-D tooling installed.", "expected_result": "18 stations, D / Euro-D tooling.", "source": "<source: brochure p.2>", "urs_trace": ["URS-002"] },
-      { "id": "IQ-005", "test_step": "Verify automatic weight control sensor is installed.", "method": "Inspect for the AWC sensor/module and confirm against the order.", "acceptance_criteria": "AWC installed and connected.", "expected_result": "AWC present.", "source": "<source: brochure p.3>", "urs_trace": ["URS-007"] },
-      { "id": "IQ-006", "test_step": "Verify dust extraction ports on the compression zone.", "method": "Inspect compression-zone dust extraction and ducting.", "acceptance_criteria": "Forced-air dust extraction present and ducted to site exhaust.", "expected_result": "Dust extraction installed.", "source": "[GAP: site_exhaust_hvac]", "urs_trace": ["URS-010"] },
-      { "id": "IQ-007", "test_step": "Verify electrical supply connection.", "method": "Confirm the connected supply against the equipment rating.", "acceptance_criteria": "Connected to 3-phase 380–415 V, 50/60 Hz per rating plate.", "expected_result": "Supply matches rating.", "source": "[GAP: site_electrical_supply]", "urs_trace": ["URS-012"] },
-      { "id": "IQ-008", "test_step": "Verify compressed air connection.", "method": "Confirm compressed air supply connection and quality.", "acceptance_criteria": "Compressed air connected and meets equipment requirement.", "expected_result": "Air connected.", "source": "[GAP: site_compressed_air]", "urs_trace": ["URS-013"] },
-      { "id": "IQ-009", "test_step": "Record installed PLC/HMI software/firmware version.", "method": "Read and record the software/firmware version from the HMI.", "acceptance_criteria": "Version recorded and matches approved configuration.", "expected_result": "Version recorded.", "source": "<source: brochure p.3>", "urs_trace": ["URS-006"] },
-      { "id": "IQ-010", "test_step": "Verify safety features are installed.", "method": "Inspect interlocked guards, emergency stop and motor overload protection.", "acceptance_criteria": "Guards, E-stop and overload protection installed.", "expected_result": "Safety features present.", "source": "<source: 21 CFR 211.63>", "urs_trace": ["URS-009"] }
+      {
+        "id": "IQ-001",
+        "test_step": "Verify receipt and completeness of equipment manuals and technical drawings.",
+        "method": "Review the documentation package provided by the supplier.",
+        "acceptance_criteria": "Operation, maintenance, and safety manuals; electrical and mechanical drawings; and parts list are present and legible.",
+        "expected_result": "All required manuals and drawings are available and match the installed equipment model.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.3>, <source: URS-015>",
+        "urs_trace": [
+          "URS-015"
+        ]
+      },
+      {
+        "id": "IQ-002",
+        "test_step": "Verify availability of calibration certificates for critical instruments (e.g., load cells, AWC sensor).",
+        "method": "Inspect calibration certificates provided by the manufacturer or site metrology group.",
+        "acceptance_criteria": "Calibration certificates are available, traceable to national standards, and within validity period.",
+        "expected_result": "Valid calibration certificates for all critical instruments are on file.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: URS-015>, <source: 21 CFR 211.68>",
+        "urs_trace": [
+          "URS-015"
+        ]
+      },
+      {
+        "id": "IQ-003",
+        "test_step": "Verify material certificates for product-contact components (e.g., turret, punches, dies, feeder).",
+        "method": "Review material certification documents for product-contact parts.",
+        "acceptance_criteria": "Certificates confirm use of corrosion-resistant material suitable for pharmaceutical use (e.g., 316L stainless steel).",
+        "expected_result": "Material certificates are available and confirm compliance with pharmaceutical standards.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: URS-011>, [GAP: product_contact_material]",
+        "urs_trace": [
+          "URS-011"
+        ]
+      },
+      {
+        "id": "IQ-004",
+        "test_step": "Verify surface finish (Ra) of product-contact surfaces per requirement.",
+        "method": "Review supplier documentation or perform surface roughness measurement if required.",
+        "acceptance_criteria": "Surface finish meets or exceeds the specified Ra value for pharmaceutical equipment.",
+        "expected_result": "Surface finish is ≤ [GAP: surface_finish_Ra] µm Ra on all product-contact surfaces.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "[GAP: surface_finish_Ra]",
+        "urs_trace": [
+          "URS-011"
+        ]
+      },
+      {
+        "id": "IQ-005",
+        "test_step": "Verify correct installation of 18 turret stations with D / Euro-D tooling.",
+        "method": "Visually inspect turret and confirm number of stations and tooling type.",
+        "acceptance_criteria": "Turret has exactly 18 stations and is configured for D / Euro-D tooling.",
+        "expected_result": "18 stations are present and tooling type is D / Euro-D.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.2>, <source: URS-002>",
+        "urs_trace": [
+          "URS-002"
+        ]
+      },
+      {
+        "id": "IQ-006",
+        "test_step": "Verify installation of feeder assembly.",
+        "method": "Inspect feeder for secure mounting and alignment with die table.",
+        "acceptance_criteria": "Feeder is correctly installed, aligned, and allows uniform powder flow into dies.",
+        "expected_result": "Feeder is present, properly mounted, and shows no signs of damage.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.3>",
+        "urs_trace": [
+          "URS-001"
+        ]
+      },
+      {
+        "id": "IQ-007",
+        "test_step": "Verify installation of Automatic Weight Control (AWC) sensor.",
+        "method": "Locate AWC sensor on the press and confirm physical presence and connection.",
+        "acceptance_criteria": "AWC sensor is installed and connected to the control system.",
+        "expected_result": "AWC sensor is present and cabled to the control panel.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.3>, <source: URS-007>",
+        "urs_trace": [
+          "URS-007"
+        ]
+      },
+      {
+        "id": "IQ-008",
+        "test_step": "Verify installation of forced-air dust extraction ports on compression zone.",
+        "method": "Inspect compression zone for presence of dust extraction ports.",
+        "acceptance_criteria": "Dust extraction ports are present and connected or stubbed for site tie-in.",
+        "expected_result": "Ports are present on the compression zone enclosure.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.3>, <source: URS-010>",
+        "urs_trace": [
+          "URS-010"
+        ]
+      },
+      {
+        "id": "IQ-009",
+        "test_step": "Verify connection of dust extraction system to site exhaust/HVAC.",
+        "method": "Trace dust extraction ducting to site exhaust/HVAC interface point.",
+        "acceptance_criteria": "Dust extraction system is connected to the site exhaust/HVAC system per [GAP: site_exhaust_hvac].",
+        "expected_result": "Connection is made and sealed; airflow path is unobstructed.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "[GAP: site_exhaust_hvac]",
+        "urs_trace": [
+          "URS-010"
+        ]
+      },
+      {
+        "id": "IQ-010",
+        "test_step": "Verify electrical supply compatibility (voltage, phase, frequency).",
+        "method": "Check nameplate and site power supply against equipment specification.",
+        "acceptance_criteria": "Site electrical supply matches equipment requirement: 3-phase 380–415 V, 50/60 Hz.",
+        "expected_result": "Electrical supply is 3-phase 380–415 V, 50/60 Hz.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.4>, <source: URS-012>",
+        "urs_trace": [
+          "URS-012"
+        ]
+      },
+      {
+        "id": "IQ-011",
+        "test_step": "Verify compressed air supply connection and quality.",
+        "method": "Inspect compressed air line for proper connection and filtration.",
+        "acceptance_criteria": "Compressed air is connected and meets equipment and site quality standards per [GAP: site_compressed_air].",
+        "expected_result": "Air line is connected with appropriate filter/regulator; pressure meets [GAP: site_compressed_air] requirement.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "[GAP: site_compressed_air], <source: URS-013>",
+        "urs_trace": [
+          "URS-013"
+        ]
+      },
+      {
+        "id": "IQ-012",
+        "test_step": "Verify calibration status of on-board instruments (e.g., pressure, temperature, force sensors).",
+        "method": "Review calibration records and labels on instruments.",
+        "acceptance_criteria": "All critical instruments are calibrated per [GAP: sop_calibration] and within validity.",
+        "expected_result": "Calibration labels are affixed and valid; records are available.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "[GAP: sop_calibration], <source: 21 CFR 211.68>",
+        "urs_trace": [
+          "URS-015"
+        ]
+      },
+      {
+        "id": "IQ-013",
+        "test_step": "Verify installed software and firmware version.",
+        "method": "Access HMI and navigate to system information screen.",
+        "acceptance_criteria": "Software and firmware versions match the release documented in the URS and are validated.",
+        "expected_result": "Software version: [GAP: software_version]; Firmware version: [GAP: firmware_version].",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "[GAP: software_version], [GAP: firmware_version]",
+        "urs_trace": [
+          "URS-006",
+          "URS-014"
+        ]
+      },
+      {
+        "id": "IQ-014",
+        "test_step": "Verify presence and functionality of interlocked transparent guards.",
+        "method": "Inspect guards for physical presence and test interlock by opening guard during simulated run.",
+        "acceptance_criteria": "Guards are present and interlock stops machine operation when opened.",
+        "expected_result": "Guards are installed and interlock function is confirmed.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.3>, <source: 21 CFR 211.63>, <source: URS-009>",
+        "urs_trace": [
+          "URS-009"
+        ]
+      },
+      {
+        "id": "IQ-015",
+        "test_step": "Verify emergency stop (E-stop) functionality.",
+        "method": "Press E-stop button and confirm machine stops immediately.",
+        "acceptance_criteria": "E-stop halts all motion and power to drive systems; reset requires manual twist/pull.",
+        "expected_result": "E-stop is present, labeled, and functions correctly.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.3>, <source: 21 CFR 211.63>, <source: URS-009>",
+        "urs_trace": [
+          "URS-009"
+        ]
+      },
+      {
+        "id": "IQ-016",
+        "test_step": "Verify motor overload protection is installed and functional.",
+        "method": "Inspect electrical panel for overload relays and verify settings.",
+        "acceptance_criteria": "Motor overload protection is present and set per manufacturer specifications.",
+        "expected_result": "Overload protection devices are installed and correctly rated.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "<source: brochure p.3>, <source: 21 CFR 211.63>, <source: URS-009>",
+        "urs_trace": [
+          "URS-009"
+        ]
+      },
+      {
+        "id": "IQ-017",
+        "test_step": "Verify availability of Operation and Maintenance SOP.",
+        "method": "Check document control system for approved SOP.",
+        "acceptance_criteria": "SOP for operation and maintenance is available and approved per [GAP: sop_operation_maintenance].",
+        "expected_result": "SOP is in place and accessible to operators.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "[GAP: sop_operation_maintenance]",
+        "urs_trace": [
+          "URS-015"
+        ]
+      },
+      {
+        "id": "IQ-018",
+        "test_step": "Verify availability of Cleaning SOP.",
+        "method": "Check document control system for approved cleaning procedure.",
+        "acceptance_criteria": "Cleaning SOP is available and approved per [GAP: sop_cleaning].",
+        "expected_result": "Cleaning SOP is in place and includes product-contact and non-contact areas.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "[GAP: sop_cleaning]",
+        "urs_trace": [
+          "URS-015"
+        ]
+      },
+      {
+        "id": "IQ-019",
+        "test_step": "Verify availability of Data Integrity SOP.",
+        "method": "Review document control system for data integrity and electronic records management SOP.",
+        "acceptance_criteria": "SOP covering 21 CFR Part 11 and EU GMP Annex 11 requirements is in place per [GAP: sop_data_integrity].",
+        "expected_result": "Data Integrity SOP is available and includes audit trail, access control, and electronic signature procedures.",
+        "actual_result": "",
+        "pass_fail": "",
+        "performed_by": "",
+        "date": "",
+        "source": "[GAP: sop_data_integrity], <source: URS-014>",
+        "urs_trace": [
+          "URS-014"
+        ]
+      }
+    ],
+    "deviation_log": [
+      {
+        "id": "DEV-001",
+        "description": "",
+        "impact": "",
+        "resolution": ""
+      },
+      {
+        "id": "DEV-002",
+        "description": "",
+        "impact": "",
+        "resolution": ""
+      },
+      {
+        "id": "DEV-003",
+        "description": "",
+        "impact": "",
+        "resolution": ""
+      }
+    ],
+    "pre_approval": [
+      {
+        "role": "Prepared by",
+        "name": "",
+        "signature": "",
+        "date": ""
+      },
+      {
+        "role": "Reviewed by",
+        "name": "",
+        "signature": "",
+        "date": ""
+      }
+    ],
+    "post_approval": [
+      {
+        "role": "QA Approval",
+        "name": "",
+        "signature": "",
+        "date": ""
+      }
     ]
   }
 }

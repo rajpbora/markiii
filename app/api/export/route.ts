@@ -6,10 +6,14 @@ import {
   getDocument,
   getDocuments,
   appendAudit,
+  setBinderPath,
+  setDocxPath,
   SpecNotLockedError,
 } from "@/lib/db/queries";
 import { buildDocx, docxFilename, binderFilename } from "@/lib/export/docx";
 import { isGeneratedDocId } from "@/lib/schemas/document";
+import { uploadObject, binderObjectPath } from "@/lib/storage/objects";
+import { getCurrentUser } from "@/lib/auth/currentUser";
 
 export const runtime = "nodejs";
 
@@ -42,6 +46,8 @@ export async function GET(req: Request) {
 
   const run = await getRun(runId);
   const equipmentLabel = run?.equipment_label ?? "equipment";
+  const user = await getCurrentUser();
+  const actor = user ? `${user.fullName || user.email} — ${user.role}` : "system";
 
   // ── single document ──────────────────────────────────────────────────────────────
   if (!all) {
@@ -60,11 +66,18 @@ export async function GET(req: Request) {
     }
     const buf = await buildDocx(doc, equipmentLabel);
     const filename = docxFilename(equipmentLabel, docIdParam);
+    let storagePath: string | null = null;
+    try {
+      storagePath = await uploadObject("binders", binderObjectPath(runId, filename), buf, DOCX_MIME);
+      await setDocxPath(runId, docIdParam, storagePath);
+    } catch {
+      // Storage write is best-effort; still return the download.
+    }
     await appendAudit(runId, {
-      actor: "RJ Bora",
+      actor,
       action: "export_document",
       target: docIdParam,
-      detail: { filename, bytes: buf.length, exportedAt: new Date().toISOString() },
+      detail: { filename, bytes: buf.length, storagePath, exportedAt: new Date().toISOString() },
     });
     return new NextResponse(new Uint8Array(buf), {
       status: 200,
@@ -90,10 +103,17 @@ export async function GET(req: Request) {
   }
   const zipBuf = await zip.generateAsync({ type: "nodebuffer" });
   const filename = binderFilename(equipmentLabel);
+  let binderPath: string | null = null;
+  try {
+    binderPath = await uploadObject("binders", binderObjectPath(runId, filename), zipBuf, "application/zip");
+    await setBinderPath(runId, binderPath);
+  } catch {
+    // best-effort
+  }
   await appendAudit(runId, {
-    actor: "RJ Bora",
+    actor,
     action: "export_binder",
-    detail: { filename, count: docs.length, bytes: zipBuf.length, exportedAt: new Date().toISOString() },
+    detail: { filename, count: docs.length, bytes: zipBuf.length, binderPath, exportedAt: new Date().toISOString() },
   });
   return new NextResponse(new Uint8Array(zipBuf), {
     status: 200,

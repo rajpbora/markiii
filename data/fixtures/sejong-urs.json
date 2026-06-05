@@ -2,26 +2,283 @@
   "docId": "urs",
   "content": {
     "kind": "urs",
-    "title": "User Requirement Specification — Sejong GRC-18 Rotary Tablet Press",
-    "purpose": "This URS defines the user requirements for the qualification of a Sejong Pharmatech GRC-18 rotary tablet press received for solid oral dosage manufacturing. It establishes the operational, functional, performance, safety, materials, utility, regulatory and acceptance requirements that downstream qualification (IQ/OQ/PQ) must verify, per GAMP 5 (2nd Ed) and EU GMP Annex 15.",
-    "system_description": "The GRC-18 is an 18-station rotary tablet press with D / Euro-D tooling, pre- and main-compression stations, a PLC/colour-touchscreen HMI with recipe storage and batch reporting, centralized automatic lubrication, interlocked transparent guards and forced-air dust extraction on the compression zone. Maximum main compression force is 80 kN.",
+    "title": "User Requirement Specification (URS) for Sejong Pharmatech GRC-S Rotary Tablet Press",
+    "purpose": "This User Requirement Specification (URS) defines the requirements for the Sejong Pharmatech GRC-S rotary tablet press to be installed and operated in a pharmaceutical manufacturing environment. The purpose is to ensure the equipment meets user needs, regulatory expectations, and quality standards in alignment with GAMP 5 (2nd Ed), ASTM E2500-25, EU GMP Annex 15, and 21 CFR 210/211. This document serves as the foundation for risk assessment, design verification, and validation activities.",
+    "system_description": "The Sejong Pharmatech GRC-S is a 15-station rotary tablet press designed for high-speed tablet compression. It features DB BB tooling, pre-compression and main compression force capabilities of 19.6 kN and 58.8 kN respectively, and supports a maximum tablet diameter of 16.5 mm and thickness of 18 mm. The system includes an Automatic Weight Control (AWC) system operated via a Pro-face Panel PC HMI, enabling real-time statistical analysis and weight adjustment. Dust containment is supported via an optional dust collector with vacuum capacity of 1800 Liter/min. The machine is constructed with SUS304 product-contact materials and includes safety sensors for upper and lower tights. Lubrication is managed via an oil distribution pump. The equipment operates on 3-phase electrical supply (220–440 V, 50/60 Hz), compressed air at 6 kg/cm², and requires exhaust connection at 1800 Liter/min. It carries CE Mark certification from TUV-PC, Germany.",
     "requirements": [
-      { "id": "URS-001", "text": "The press shall produce compressed tablets in a single rotary operation suitable for cGMP solid-oral-dose manufacturing.", "category": "Operational", "criticality": "Critical", "source": "<source: brochure p.1>" },
-      { "id": "URS-002", "text": "The press shall operate with 18 compression stations using D / Euro-D tooling.", "category": "Functional", "criticality": "Critical", "source": "<source: brochure p.2>" },
-      { "id": "URS-003", "text": "The press shall deliver a main compression force adjustable up to 80 kN and pre-compression up to 10 kN.", "category": "Functional", "criticality": "Critical", "source": "<source: brochure p.2>" },
-      { "id": "URS-004", "text": "The turret speed shall be adjustable across the manufacturer's documented range to support a maximum output of approximately 95,400 tablets/hour.", "category": "Functional", "criticality": "Critical", "source": "<source: brochure p.2>" },
-      { "id": "URS-005", "text": "The press shall accommodate tablets up to 25 mm diameter, 8.5 mm thickness and 18 mm fill depth.", "category": "Functional", "criticality": "Non-critical", "source": "<source: brochure p.2>" },
-      { "id": "URS-006", "text": "The control system shall provide a PLC with colour touchscreen HMI, recipe storage and batch reporting, with access control per 21 CFR Part 11.", "category": "Functional", "criticality": "Critical", "source": "<source: brochure p.3>" },
-      { "id": "URS-007", "text": "Automatic weight control shall be provided to monitor and maintain tablet weight within set limits and reject out-of-specification tablets.", "category": "Performance", "criticality": "Critical", "source": "<source: brochure p.3>" },
-      { "id": "URS-008", "text": "The equipment shall produce tablets meeting the product specification for weight, hardness, thickness, friability, disintegration and content uniformity under production conditions.", "category": "Performance", "criticality": "Critical", "source": "[GAP: ac_tablet_weight]" },
-      { "id": "URS-009", "text": "The press shall be fitted with interlocked transparent guards, an emergency stop and motor overload protection per 21 CFR 211.63.", "category": "Safety & EHS", "criticality": "Critical", "source": "<source: 21 CFR 211.63>" },
-      { "id": "URS-010", "text": "Forced-air dust extraction shall be provided on the compression zone and tied into the site exhaust/HVAC system.", "category": "Safety & EHS", "criticality": "Non-critical", "source": "<source: brochure p.3>" },
-      { "id": "URS-011", "text": "All product-contact surfaces shall be of a documented, corrosion-resistant material suitable for pharmaceutical use (e.g. 316L stainless steel), confirmed by material certificates.", "category": "Materials of Construction", "criticality": "Critical", "source": "[GAP: product_contact_material]" },
-      { "id": "URS-012", "text": "The equipment shall operate from the site electrical supply and shall be confirmed compatible with its 3-phase 380–415 V, 50/60 Hz rating.", "category": "Utilities & Environment", "criticality": "Non-critical", "source": "<source: brochure p.4>" },
-      { "id": "URS-013", "text": "Compressed air supply shall meet the equipment requirement and site quality standard.", "category": "Utilities & Environment", "criticality": "Non-critical", "source": "[GAP: site_compressed_air]" },
-      { "id": "URS-014", "text": "Electronic records and signatures shall comply with 21 CFR Part 11 / EU GMP Annex 11, including audit trail and access control.", "category": "Regulatory & Data Integrity", "criticality": "Critical", "source": "<source: 21 CFR Part 11>" },
-      { "id": "URS-015", "text": "The supplier shall provide operation and maintenance manuals, drawings, calibration certificates and material certificates.", "category": "Documentation & Training", "criticality": "Non-critical", "source": "<source: EU GMP Annex 15>" },
-      { "id": "URS-016", "text": "Acceptance: all critical requirements shall be verified through IQ/OQ/PQ with documented, traceable results before release for use.", "category": "Acceptance", "criticality": "Critical", "source": "<source: EU GMP Annex 15>" }
+      {
+        "id": "URS-001",
+        "text": "The tablet press shall have 15 stations to support required production throughput.",
+        "category": "Operational",
+        "criticality": "Critical",
+        "source": "<source: brochure p.12>"
+      },
+      {
+        "id": "URS-002",
+        "text": "The tablet press shall be compatible with DB BB tooling type.",
+        "category": "Operational",
+        "criticality": "Critical",
+        "source": "<source: brochure p.12>"
+      },
+      {
+        "id": "URS-003",
+        "text": "The pre-compression force shall be adjustable up to 19.6 kN.",
+        "category": "Functional",
+        "criticality": "Critical",
+        "source": "<source: brochure p.12>"
+      },
+      {
+        "id": "URS-004",
+        "text": "The main compression force shall be adjustable up to 58.8 kN.",
+        "category": "Functional",
+        "criticality": "Critical",
+        "source": "<source: brochure p.12>"
+      },
+      {
+        "id": "URS-005",
+        "text": "The maximum tablet diameter produced shall be at least 16.5 mm.",
+        "category": "Functional",
+        "criticality": "Critical",
+        "source": "<source: brochure p.12>"
+      },
+      {
+        "id": "URS-006",
+        "text": "The maximum tablet thickness produced shall be at least 18 mm.",
+        "category": "Functional",
+        "criticality": "Critical",
+        "source": "<source: brochure p.12>"
+      },
+      {
+        "id": "URS-007",
+        "text": "The maximum fill depth shall be at least 18 mm to support deep-fill tooling configurations.",
+        "category": "Functional",
+        "criticality": "Critical",
+        "source": "<source: brochure p.12>"
+      },
+      {
+        "id": "URS-008",
+        "text": "The maximum output shall be at least 132,000 tablets per hour.",
+        "category": "Performance",
+        "criticality": "Critical",
+        "source": "<source: brochure p.12>"
+      },
+      {
+        "id": "URS-009",
+        "text": "The tablet press shall include an Automatic Weight Control (AWC) system that performs real-time statistical analysis and automatically adjusts tablet weight during production.",
+        "category": "Functional",
+        "criticality": "Critical",
+        "source": "<source: brochure p.25>"
+      },
+      {
+        "id": "URS-010",
+        "text": "The HMI shall be a Pro-face Panel PC that allows recipe management, data logging, and system control.",
+        "category": "Functional",
+        "criticality": "Critical",
+        "source": "<source: brochure p.12>"
+      },
+      {
+        "id": "URS-011",
+        "text": "The AWC system shall generate production process documents automatically.",
+        "category": "Functional",
+        "criticality": "Critical",
+        "source": "<source: brochure p.25>"
+      },
+      {
+        "id": "URS-012",
+        "text": "The equipment shall include an upper tight sensing device to detect upper punch overloads.",
+        "category": "Safety & EHS",
+        "criticality": "Critical",
+        "source": "<source: brochure p.25>"
+      },
+      {
+        "id": "URS-013",
+        "text": "The equipment shall include a lower tight sensing device to detect lower punch overloads.",
+        "category": "Safety & EHS",
+        "criticality": "Critical",
+        "source": "<source: brochure p.25>"
+      },
+      {
+        "id": "URS-014",
+        "text": "The product-contact parts of the tablet press shall be constructed of SUS304 stainless steel.",
+        "category": "Materials of Construction",
+        "criticality": "Critical",
+        "source": "<source: brochure p.25>"
+      },
+      {
+        "id": "URS-015",
+        "text": "The surface finish of product-contact surfaces shall meet a maximum Ra value of [GAP: surface_finish_Ra].",
+        "category": "Materials of Construction",
+        "criticality": "Critical",
+        "source": "[GAP: surface_finish_Ra]"
+      },
+      {
+        "id": "URS-016",
+        "text": "The equipment shall operate within the environmental conditions of cleanroom classification [GAP: env_cleanroom_class].",
+        "category": "Utilities & Environment",
+        "criticality": "Critical",
+        "source": "[GAP: env_cleanroom_class]"
+      },
+      {
+        "id": "URS-017",
+        "text": "The equipment shall operate within a temperature range of [GAP: env_temperature].",
+        "category": "Utilities & Environment",
+        "criticality": "Critical",
+        "source": "[GAP: env_temperature]"
+      },
+      {
+        "id": "URS-018",
+        "text": "The equipment shall operate within a relative humidity range of [GAP: env_humidity].",
+        "category": "Utilities & Environment",
+        "criticality": "Critical",
+        "source": "[GAP: env_humidity]"
+      },
+      {
+        "id": "URS-019",
+        "text": "The electrical supply shall be compatible with 220 / 380 / 400 / 415 / 440 V, 3-phase, 50 / 60 Hz.",
+        "category": "Utilities & Environment",
+        "criticality": "Critical",
+        "source": "<source: brochure p.12>"
+      },
+      {
+        "id": "URS-020",
+        "text": "The compressed air supply shall require a pressure of 6 kg/cm².",
+        "category": "Utilities & Environment",
+        "criticality": "Critical",
+        "source": "<source: brochure p.24>"
+      },
+      {
+        "id": "URS-021",
+        "text": "The exhaust system shall require a vacuum capacity of 1800 Liter/min for dust extraction.",
+        "category": "Utilities & Environment",
+        "criticality": "Critical",
+        "source": "<source: brochure p.23>"
+      },
+      {
+        "id": "URS-022",
+        "text": "The tablet press shall be capable of connecting to a dust collector to maintain a clean operating environment.",
+        "category": "Safety & EHS",
+        "criticality": "Critical",
+        "source": "<source: brochure p.23>"
+      },
+      {
+        "id": "URS-023",
+        "text": "The dust collector shall be capable of inhaling dust from inside the machine and from tablets via connection to a deduster.",
+        "category": "Safety & EHS",
+        "criticality": "Critical",
+        "source": "<source: brochure p.23>"
+      },
+      {
+        "id": "URS-024",
+        "text": "The lubrication system shall include an oil distribution pump to ensure proper machine lubrication during operation.",
+        "category": "Operational",
+        "criticality": "Non-critical",
+        "source": "<source: brochure p.25>"
+      },
+      {
+        "id": "URS-025",
+        "text": "The equipment shall comply with CE Marking requirements as certified by TUV-PC, Germany.",
+        "category": "Regulatory & Data Integrity",
+        "criticality": "Critical",
+        "source": "<source: brochure p.12>"
+      },
+      {
+        "id": "URS-026",
+        "text": "The HMI and AWC system shall ensure data integrity in compliance with 21 CFR Part 11 and EU GMP Annex 11 requirements.",
+        "category": "Regulatory & Data Integrity",
+        "criticality": "Critical",
+        "source": "<source: 21 CFR 211.68>"
+      },
+      {
+        "id": "URS-027",
+        "text": "The system shall support electronic records and signatures with audit trail functionality.",
+        "category": "Regulatory & Data Integrity",
+        "criticality": "Critical",
+        "source": "<source: 21 CFR 211.68>"
+      },
+      {
+        "id": "URS-028",
+        "text": "The equipment design shall allow for ease of cleaning and maintenance to prevent cross-contamination.",
+        "category": "Operational",
+        "criticality": "Critical",
+        "source": "<source: 21 CFR 211.67>"
+      },
+      {
+        "id": "URS-029",
+        "text": "The equipment shall be designed to prevent contamination and shall be suitable for operation in a controlled manufacturing environment.",
+        "category": "Regulatory & Data Integrity",
+        "criticality": "Critical",
+        "source": "<source: 21 CFR 211.63>"
+      },
+      {
+        "id": "URS-030",
+        "text": "All automatic, mechanical, and electronic controls shall be designed and installed to perform their intended functions reliably.",
+        "category": "Regulatory & Data Integrity",
+        "criticality": "Critical",
+        "source": "<source: 21 CFR 211.68>"
+      },
+      {
+        "id": "URS-031",
+        "text": "The supplier shall provide documentation including as-built drawings, manuals, and certificates of conformance.",
+        "category": "Documentation & Training",
+        "criticality": "Non-critical",
+        "source": "<source: ASTM E2500-25>"
+      },
+      {
+        "id": "URS-032",
+        "text": "The supplier shall provide training for operation, maintenance, and troubleshooting of the tablet press.",
+        "category": "Documentation & Training",
+        "criticality": "Non-critical",
+        "source": "<source: ASTM E2500-25>"
+      },
+      {
+        "id": "URS-033",
+        "text": "A calibration procedure shall be established and performed in accordance with SOP [GAP: sop_calibration].",
+        "category": "Documentation & Training",
+        "criticality": "Critical",
+        "source": "[GAP: sop_calibration]"
+      },
+      {
+        "id": "URS-034",
+        "text": "A cleaning procedure shall be established and performed in accordance with SOP [GAP: sop_cleaning].",
+        "category": "Documentation & Training",
+        "criticality": "Critical",
+        "source": "[GAP: sop_cleaning]"
+      },
+      {
+        "id": "URS-035",
+        "text": "An operation and maintenance procedure shall be established and performed in accordance with SOP [GAP: sop_operation_maintenance].",
+        "category": "Documentation & Training",
+        "criticality": "Critical",
+        "source": "[GAP: sop_operation_maintenance]"
+      },
+      {
+        "id": "URS-036",
+        "text": "A data integrity procedure shall be established and followed in accordance with SOP [GAP: sop_data_integrity].",
+        "category": "Regulatory & Data Integrity",
+        "criticality": "Critical",
+        "source": "[GAP: sop_data_integrity]"
+      },
+      {
+        "id": "URS-037",
+        "text": "The equipment shall pass all factory and site acceptance tests as defined in the validation plan.",
+        "category": "Acceptance",
+        "criticality": "Critical",
+        "source": "<source: EU GMP Annex 15>"
+      },
+      {
+        "id": "URS-038",
+        "text": "The equipment dimensions shall not exceed 800 mm (L) × 1,300 mm (W) × 1,728 mm (H).",
+        "category": "Utilities & Environment",
+        "criticality": "Non-critical",
+        "source": "<source: brochure p.12>"
+      },
+      {
+        "id": "URS-039",
+        "text": "The equipment weight shall be accounted for in floor loading calculations, with a total mass of 2500 kg.",
+        "category": "Utilities & Environment",
+        "criticality": "Non-critical",
+        "source": "<source: brochure p.12>"
+      }
     ]
   }
 }
