@@ -58,6 +58,7 @@ export default async function WorkspacePage({
       runId={runId}
       equipmentLabel={equipmentLabel}
       documents={run.routing.documents}
+      additionalRequired={run.routing.additionalRequired}
       initialState={run.workflow_state}
       initialDocs={initial}
       initialAudit={initialAudit}

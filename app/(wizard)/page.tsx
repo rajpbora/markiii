@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { WorkflowRail } from "@/components/workflow/WorkflowRail";
-import type { RoutedDocument } from "@/lib/agents/router";
+import type { RoutedDocument, RequiredDoc, MatchMethod } from "@/lib/agents/router";
 import type { WorkflowState } from "@/lib/workflow/stateMachine";
 
 interface RouteResponse {
@@ -16,6 +16,9 @@ interface RouteResponse {
     activityLabel: string | null;
     standards: string[];
     matchedTriggers: string[];
+    additionalRequired: RequiredDoc[];
+    matchMethod: MatchMethod;
+    extractedEquipment: { label: string } | null;
   };
   order?: string[];
   initialState?: WorkflowState;
@@ -113,6 +116,7 @@ export default function IntakePage() {
         {routed?.initialState && (
           <WorkflowRail
             documents={routed.routing.documents}
+            additionalRequired={routed.routing.additionalRequired}
             state={routed.initialState}
           />
         )}
@@ -162,6 +166,16 @@ export default function IntakePage() {
               {routed?.routing.matchedTriggers.length ? (
                 <span className="mono-id text-ink-muted">
                   matched triggers: {routed.routing.matchedTriggers.join(", ")}
+                </span>
+              ) : routed?.routing.matchMethod === "ai" ? (
+                <span className="mono-id text-ink-muted">
+                  matched by AI{routed.routing.extractedEquipment?.label
+                    ? `: ${routed.routing.extractedEquipment.label}`
+                    : ""}
+                </span>
+              ) : routed?.routing.matchMethod === "fallback" ? (
+                <span className="mono-id text-ink-muted">
+                  matched by generic equipment-intake fallback
                 </span>
               ) : null}
             </div>

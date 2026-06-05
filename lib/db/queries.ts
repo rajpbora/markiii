@@ -1,5 +1,5 @@
 import { getServerClient } from "./supabase";
-import type { RoutingResult } from "../agents/router";
+import type { RoutingResult, RequiredDoc } from "../agents/router";
 import type { WorkflowState } from "../workflow/stateMachine";
 import type {
   SpecPayload,
@@ -651,6 +651,74 @@ export async function getDefaultOrgId(): Promise<string> {
   if (error) throw new Error(`getDefaultOrgId: ${error.message}`);
   if (!data) throw new Error("getDefaultOrgId: no org row found — seed the org table.");
   return (data as { id: string }).id;
+}
+
+// ── Equipment required-document intelligence (Supabase-backed knowledge base) ─────────
+// AI-determined "which documents does this equipment type require" — cached here so
+// later runs reuse it and an SME can maintain it. Equipment knowledge lives in Supabase,
+// never in the repo. See lib/agents/requirementsPlanner.ts + migration 0015.
+
+export interface EquipmentRequirementsRow {
+  equipmentType: string;
+  displayLabel: string | null;
+  requiredDocuments: RequiredDoc[];
+  standards: string[];
+  source: "ai" | "manual";
+}
+
+/** Look up a cached required-document set for an equipment type (org-scoped). */
+export async function getEquipmentRequirements(
+  orgId: string,
+  equipmentType: string,
+): Promise<EquipmentRequirementsRow | null> {
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("equipment_requirements")
+    .select("equipment_type, display_label, required_documents, standards, source")
+    .eq("org_id", orgId)
+    .eq("equipment_type", equipmentType)
+    .maybeSingle();
+  if (error) throw new Error(`getEquipmentRequirements: ${error.message}`);
+  if (!data) return null;
+  const row = data as Record<string, unknown>;
+  return {
+    equipmentType: row.equipment_type as string,
+    displayLabel: (row.display_label ?? null) as string | null,
+    requiredDocuments: (row.required_documents ?? []) as RequiredDoc[],
+    standards: (row.standards ?? []) as string[],
+    source: ((row.source as string) ?? "ai") as "ai" | "manual",
+  };
+}
+
+interface UpsertEquipmentRequirementsInput {
+  orgId: string;
+  equipmentType: string;
+  displayLabel?: string | null;
+  requiredDocuments: RequiredDoc[];
+  standards?: string[];
+  source?: "ai" | "manual";
+  createdBy?: string | null;
+}
+
+/** Cache (or refresh) the required-document set for an equipment type. */
+export async function upsertEquipmentRequirements(
+  input: UpsertEquipmentRequirementsInput,
+): Promise<void> {
+  const db = getServerClient();
+  const { error } = await db.from("equipment_requirements").upsert(
+    {
+      org_id: input.orgId,
+      equipment_type: input.equipmentType,
+      display_label: input.displayLabel ?? null,
+      required_documents: input.requiredDocuments,
+      standards: input.standards ?? [],
+      source: input.source ?? "ai",
+      created_by: input.createdBy ?? null,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "org_id,equipment_type" },
+  );
+  if (error) throw new Error(`upsertEquipmentRequirements: ${error.message}`);
 }
 
 // ── Org users (for the approver picker) ──────────────────────────────────────────────
