@@ -19,6 +19,7 @@ import {
   type DraftMeta,
 } from "@/lib/agents/drafter";
 import { deriveRtm } from "@/lib/agents/rtm";
+import { isSejongEquipment } from "@/lib/agents/sejongDemo";
 import { extractEmittedIds, deriveTraceabilityLinks } from "@/lib/agents/persistArtifacts";
 import {
   GENERATED_DOC_ORDER,
@@ -126,6 +127,9 @@ export async function generateAndPersistDoc(
       gaps: { answers: gapsRow?.answers ?? {}, na: gapsRow?.na ?? {} },
       upstream,
       profile,
+      // Sejong demo only: allow the committed offline fixtures. Other equipment must
+      // be drafted live — never backfilled with tablet-press fixture content.
+      allowFixture: isSejongEquipment(run?.equipment_label, profile?.equipment_type),
     };
     const result = await generateDocumentDraft(docId, ctx);
     draft = result;

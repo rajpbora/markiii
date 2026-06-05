@@ -1,4 +1,4 @@
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { hasNebiusEnv, NEBIUS_MODEL_DRAFT, nebiusToolCall } from "../clients/nebius";
 import {
@@ -56,6 +56,12 @@ export interface DraftContext {
    * otherwise the hardcoded tablet-press defaults are used as fallback.
    */
   profile?: QualificationProfile;
+  /**
+   * Whether the committed `sejong-*` offline fixtures may be served as a fallback.
+   * TRUE only for the seeded Sejong demo — never for other equipment (a tablet-press
+   * fixture must not stand in for a lyophilizer). Set by generateRun.ts.
+   */
+  allowFixture?: boolean;
 }
 
 const LIVE_BUDGET_MS = 90_000; // opus drafting is slower than extraction
@@ -262,12 +268,6 @@ async function loadDocFixture(docId: DraftableDocId): Promise<GeneratedDocument 
   }
 }
 
-async function writeDocFixture(doc: GeneratedDocument): Promise<void> {
-  await mkdir(join(process.cwd(), "data", "fixtures"), { recursive: true });
-  const body = { docId: doc.docId, content: doc.content };
-  await writeFile(fixturePath(doc.docId as DraftableDocId), JSON.stringify(body, null, 2) + "\n", "utf8");
-}
-
 // ── Live drafting ───────────────────────────────────────────────────────────────────
 
 async function liveDraft(
@@ -295,7 +295,6 @@ async function liveDraft(
     fieldEditability: cfg.editability(content),
     source: "live",
   };
-  await writeDocFixture(doc).catch(() => {});
   return doc;
 }
 
@@ -317,21 +316,26 @@ export async function generateDocumentDraft(
   ctx: DraftContext,
 ): Promise<DraftResult> {
   const promptChars = DOC_CONFIG[docId].user(ctx).length;
+  // The Sejong `sejong-*` fixtures are served ONLY for the seeded demo. For any other
+  // equipment we never substitute tablet-press content — live generation only.
+  const fixtureFallback = async (): Promise<DraftResult> => {
+    if (ctx.allowFixture) {
+      const fx = await loadDocFixture(docId);
+      if (fx) return { ...fx, meta: { model: "fixture", promptChars } };
+    }
+    throw new Error(
+      `generateDocumentDraft: live generation unavailable for "${docId}" and no fixture for this equipment.`,
+    );
+  };
 
-  if (!hasNebiusEnv()) {
-    const fx = await loadDocFixture(docId);
-    if (fx) return { ...fx, meta: { model: "fixture", promptChars } };
-    throw new Error(`generateDocumentDraft: no API key and no fixture for "${docId}".`);
-  }
+  if (!hasNebiusEnv()) return fixtureFallback();
 
   try {
     const live = await liveDraft(docId, ctx);
     if (live) return { ...live, meta: { model: NEBIUS_MODEL_DRAFT, promptChars } };
   } catch {
-    // timeout / network / parse error — fall through to the fixture
+    // timeout / network / parse error — fall through
   }
 
-  const fx = await loadDocFixture(docId);
-  if (fx) return { ...fx, meta: { model: "fixture", promptChars } };
-  throw new Error(`generateDocumentDraft: live draft failed and no fixture for "${docId}".`);
+  return fixtureFallback();
 }

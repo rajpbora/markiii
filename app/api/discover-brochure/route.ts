@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { discoverSpec } from "@/lib/agents/discoverer";
+import { ensureProfile, discoveryContext } from "@/lib/agents/discoveryContext";
 import { getRun, getSpec, upsertDraftSpec, appendAudit } from "@/lib/db/queries";
 import { deriveFieldStatus } from "@/lib/schemas/equipmentSpec";
 
@@ -45,10 +46,17 @@ export async function POST(req: Request) {
     return NextResponse.json({ ...existing, source: "locked", reused: true });
   }
 
-  // When the user uploaded a brochure/manual, extract from THAT (Nebius, no web_search);
-  // otherwise fall back to live web_search discovery.
-  const result = await discoverSpec({ freeText: run.intake_text ?? undefined, uploadedText });
-  const field_status = deriveFieldStatus(result);
+  // Ensure the per-equipment profile (its spec_fields shape the extraction + grid), then
+  // run targeted, equipment-aware discovery. If the user gave an exact model at intake,
+  // it's passed through for a direct search with no disambiguation.
+  const profile = await ensureProfile(run);
+  const ctx = discoveryContext(run, profile);
+  const result = await discoverSpec({
+    ...ctx,
+    freeText: run.intake_text ?? undefined,
+    uploadedText,
+  });
+  const field_status = result.field_status ?? deriveFieldStatus(result, ctx.specFields);
   await upsertDraftSpec(runId, { ...result, field_status });
   await appendAudit(runId, {
     actor: "agent:discoverer",
@@ -56,6 +64,7 @@ export async function POST(req: Request) {
     target: result.brochure_url ?? undefined,
     detail: {
       source: result.source,
+      equipmentType: ctx.equipmentType,
       fromUpload: Boolean(uploadedText),
       hasDisambiguation: Boolean(result.disambiguation),
     },
@@ -67,6 +76,7 @@ export async function POST(req: Request) {
     disambiguation: result.disambiguation,
     brochure_url: result.brochure_url,
     field_status,
+    spec_fields: ctx.specFields,
     status: "draft",
     source: result.source,
   });

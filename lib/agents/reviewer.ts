@@ -1,4 +1,4 @@
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { hasNebiusEnv, nebiusToolCall, NEBIUS_MODEL_FAST } from "../clients/nebius";
 import type { DocumentContent, GeneratedDocId } from "../schemas/document";
@@ -27,6 +27,8 @@ export interface ReviewContext {
   docId: GeneratedDocId;
   content: DocumentContent;
   coverage?: RtmCoverage; // RTM coverage roll-up — grounds the RTM/VSR review
+  /** Sejong demo only — allow the committed `sejong-*-review.json` offline fixture. */
+  allowFixture?: boolean;
 }
 
 export interface ReviewResult {
@@ -176,15 +178,6 @@ async function loadReviewFixture(docId: GeneratedDocId): Promise<ComplianceRevie
   }
 }
 
-async function writeReviewFixture(review: ComplianceReview): Promise<void> {
-  await mkdir(join(process.cwd(), "data", "fixtures"), { recursive: true });
-  await writeFile(
-    fixturePath(review.docId),
-    JSON.stringify({ docId: review.docId, review }, null, 2) + "\n",
-    "utf8",
-  );
-}
-
 // ── Live review ──────────────────────────────────────────────────────────────────────
 
 async function liveReview(ctx: ReviewContext): Promise<ComplianceReview | null> {
@@ -197,30 +190,33 @@ async function liveReview(ctx: ReviewContext): Promise<ComplianceReview | null> 
     timeoutMs: LIVE_BUDGET_MS,
   });
 
-  const review = validateComplianceReview(ctx.docId, emitted);
-  await writeReviewFixture(review).catch(() => {});
-  return review;
+  return validateComplianceReview(ctx.docId, emitted);
 }
 
 /**
  * Review one document. Live attempt under a hard wall-clock budget; on no key / timeout /
- * error / empty-tool-call, fall back to the cached fixture so the demo always completes.
+ * error, fall back to the committed fixture ONLY for the seeded Sejong demo (gated by
+ * ctx.allowFixture) — never substitute Sejong review content for other equipment.
  */
 export async function reviewDocument(ctx: ReviewContext): Promise<ReviewResult> {
-  if (!hasNebiusEnv()) {
-    const fx = await loadReviewFixture(ctx.docId);
-    if (fx) return { review: fx, source: "fixture", model: NEBIUS_MODEL_FAST };
-    throw new Error(`reviewDocument: no API key and no fixture for "${ctx.docId}".`);
-  }
+  const fixtureFallback = async (): Promise<ReviewResult> => {
+    if (ctx.allowFixture) {
+      const fx = await loadReviewFixture(ctx.docId);
+      if (fx) return { review: fx, source: "fixture", model: NEBIUS_MODEL_FAST };
+    }
+    throw new Error(
+      `reviewDocument: live review unavailable for "${ctx.docId}" and no fixture for this equipment.`,
+    );
+  };
+
+  if (!hasNebiusEnv()) return fixtureFallback();
 
   try {
     const live = await liveReview(ctx);
     if (live) return { review: live, source: "live", model: NEBIUS_MODEL_FAST };
   } catch {
-    // timeout / network / parse error — fall through to the fixture
+    // timeout / network / parse error — fall through
   }
 
-  const fx = await loadReviewFixture(ctx.docId);
-  if (fx) return { review: fx, source: "fixture", model: NEBIUS_MODEL_FAST };
-  throw new Error(`reviewDocument: live review failed and no fixture for "${ctx.docId}".`);
+  return fixtureFallback();
 }

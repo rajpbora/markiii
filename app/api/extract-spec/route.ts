@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { discoverSpec } from "@/lib/agents/discoverer";
+import { ensureProfile, discoveryContext } from "@/lib/agents/discoveryContext";
 import { getRun, upsertDraftSpec, appendAudit } from "@/lib/db/queries";
 import { deriveFieldStatus } from "@/lib/schemas/equipmentSpec";
 
@@ -29,16 +30,23 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unknown run" }, { status: 404 });
   }
 
-  const result = await discoverSpec({ freeText: run.intake_text ?? undefined, model });
-  // The model is now resolved — clear any leftover disambiguation prompt.
+  // The disambiguation answer pins the model — re-extract that exact model directly
+  // (no further disambiguation), using the per-equipment profile fields.
+  const profile = await ensureProfile(run);
+  const ctx = discoveryContext(run, profile);
+  const result = await discoverSpec({
+    ...ctx,
+    model,
+    freeText: run.intake_text ?? undefined,
+  });
   const resolved = { ...result, disambiguation: null };
-  const field_status = deriveFieldStatus(resolved);
+  const field_status = deriveFieldStatus(resolved, ctx.specFields);
   await upsertDraftSpec(runId, { ...resolved, field_status });
   await appendAudit(runId, {
     actor: "agent:discoverer",
     action: "extract_spec",
     target: model,
-    detail: { source: result.source },
+    detail: { source: result.source, equipmentType: ctx.equipmentType },
   });
 
   return NextResponse.json({
@@ -47,6 +55,7 @@ export async function POST(req: Request) {
     disambiguation: null,
     brochure_url: resolved.brochure_url,
     field_status,
+    spec_fields: ctx.specFields,
     status: "draft",
     source: result.source,
   });

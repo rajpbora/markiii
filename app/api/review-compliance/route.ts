@@ -5,9 +5,12 @@ import {
   getComplianceReview,
   upsertComplianceReview,
   appendAudit,
+  getRun,
+  getQualificationProfile,
   SpecNotLockedError,
 } from "@/lib/db/queries";
 import { reviewDocument, type ReviewContext } from "@/lib/agents/reviewer";
+import { isSejongEquipment } from "@/lib/agents/sejongDemo";
 import { isGeneratedDocId, type GeneratedDocId } from "@/lib/schemas/document";
 import type { RtmCoverage, RtmDocument } from "@/lib/schemas/rtm";
 
@@ -73,7 +76,12 @@ export async function POST(req: Request) {
     if (rtm?.content.kind === "rtm") coverage = (rtm.content as unknown as RtmDocument).coverage;
   }
 
-  const ctx: ReviewContext = { docId, content: doc.content, coverage };
+  // Sejong demo only: allow the committed review fixtures. Other equipment is live-only.
+  const run = await getRun(runId);
+  const profile = await getQualificationProfile(runId);
+  const allowFixture = isSejongEquipment(run?.equipment_label, profile?.equipment_type);
+
+  const ctx: ReviewContext = { docId, content: doc.content, coverage, allowFixture };
   const { review, source, model } = await reviewDocument(ctx);
 
   await upsertComplianceReview(runId, {

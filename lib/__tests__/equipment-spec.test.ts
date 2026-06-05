@@ -53,21 +53,40 @@ describe("validateEquipmentSpec", () => {
   });
 });
 
-describe("discoverer fixture fallback", () => {
+describe("discoverer fallback ladder", () => {
   beforeEach(() => {
-    delete process.env.ANTHROPIC_API_KEY; // force the offline path
+    delete process.env.ANTHROPIC_API_KEY; // no web_search
+    delete process.env.NEBIUS_API_KEY; // no knowledge extraction → deterministic offline
   });
 
-  it("returns the cached Sejong spec when no API key is present", async () => {
-    // Imported lazily so hasAnthropicEnv() reads the cleared env.
+  it("serves the cached Sejong fixture ONLY when allowSejongFixture is set (demo)", async () => {
     const { discoverSpec } = await import("../agents/discoverer");
-    const result = await discoverSpec({ freeText: "Sejong rotary tablet press" });
+    const result = await discoverSpec({
+      freeText: "Sejong rotary tablet press",
+      allowSejongFixture: true,
+    });
     expect(result.source).toBe("fixture");
     expect(result.spec.manufacturer).toMatch(/Sejong/);
     expect(result.spec.model).toBe("GRC-18");
     expect(result.source_refs.length).toBeGreaterThan(0);
-    // The fixture intentionally leaves product-contact material for SME review.
     expect(result.spec.product_contact_material).toBeNull();
+  });
+
+  it("NEVER serves the Sejong fixture for other equipment — returns an empty scaffold", async () => {
+    const { discoverSpec } = await import("../agents/discoverer");
+    const result = await discoverSpec({
+      label: "LyoBeta Mini",
+      manufacturer: "Martin Christ",
+      equipmentType: "lyophilizer",
+      freeText: "we just received a LyoBeta Mini for our lab",
+      allowSejongFixture: false,
+    });
+    expect(result.source).toBe("scaffold");
+    expect(result.disambiguation).toBeNull();
+    // No Sejong leakage: the GRC model must NOT appear.
+    expect(result.spec.model).not.toBe("GRC-18");
+    expect(result.spec.manufacturer).toBe("Martin Christ");
+    expect(result.source_refs).toHaveLength(0);
   });
 });
 
