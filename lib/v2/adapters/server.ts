@@ -1,0 +1,289 @@
+import type { AuditItem } from "@/components/activity/AuditFeed";
+import type { InitialDoc } from "@/components/workspace/WorkspaceClient";
+import { getCurrentUser } from "@/lib/auth/currentUser";
+import {
+  getAwaitingMySignature,
+  getAuditLog,
+  getDocuments,
+  getMyEquipment,
+  getOrgUsers,
+  getRun,
+  getSpec,
+  getGaps,
+  getQualificationProfile,
+} from "@/lib/db/queries";
+import { getServerClient } from "@/lib/db/supabase";
+import type { RoutingResult } from "@/lib/agents/router";
+import { isGeneratedDocId } from "@/lib/schemas/document";
+import type { WorkflowState } from "@/lib/workflow/stateMachine";
+import { prefillFromSpec } from "@/lib/schemas/gaps";
+import type { V2WorkspaceProps } from "./workspace";
+import type {
+  V2CompletedBinder,
+  V2EquipmentProject,
+  V2OrgUser,
+  V2QueueRow,
+  V2WorkflowRow,
+} from "../types";
+import {
+  awaitingToQueueRows,
+  toCompletedBinder,
+  toEquipmentProject,
+  toWorkflowRow,
+} from "./mappers";
+
+interface RunSummary {
+  id: string;
+  equipment_label: string | null;
+  workflow_state: WorkflowState | null;
+  routing: RoutingResult | null;
+  created_at: string;
+  created_by: string | null;
+  binder_path: string | null;
+  equipment_id: string | null;
+}
+
+async function getRunSummaries(runIds: string[]): Promise<Map<string, RunSummary>> {
+  const out = new Map<string, RunSummary>();
+  if (runIds.length === 0) return out;
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("runs")
+    .select(
+      "id, equipment_label, workflow_state, routing, created_at, created_by, binder_path, equipment_id",
+    )
+    .in("id", runIds);
+  if (error) throw new Error(`getRunSummaries: ${error.message}`);
+  for (const row of (data ?? []) as RunSummary[]) {
+    out.set(row.id, row);
+  }
+  return out;
+}
+
+async function getProfileNames(userIds: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const ids = [...new Set(userIds.filter(Boolean))] as string[];
+  if (ids.length === 0) return out;
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("profiles")
+    .select("id, full_name")
+    .in("id", ids);
+  if (error) throw new Error(`getProfileNames: ${error.message}`);
+  for (const row of (data ?? []) as { id: string; full_name: string }[]) {
+    out.set(row.id, row.full_name || "Team member");
+  }
+  return out;
+}
+
+async function specLockedForRuns(runIds: string[]): Promise<Map<string, boolean>> {
+  const out = new Map<string, boolean>();
+  if (runIds.length === 0) return out;
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("equipment_specs")
+    .select("run_id, status")
+    .in("run_id", runIds);
+  if (error) throw new Error(`specLockedForRuns: ${error.message}`);
+  for (const row of (data ?? []) as { run_id: string; status: string }[]) {
+    out.set(row.run_id, row.status === "locked");
+  }
+  return out;
+}
+
+/** Hub equipment cards — mirrors GET /api/equipment + run/workflow join. */
+export async function loadEquipmentProjects(userId: string): Promise<V2EquipmentProject[]> {
+  const equipment = await getMyEquipment(userId);
+  const runIds = equipment.map((e) => e.run_id).filter(Boolean) as string[];
+  const [runs, lockedMap] = await Promise.all([
+    getRunSummaries(runIds),
+    specLockedForRuns(runIds),
+  ]);
+
+  const creatorIds = runIds
+    .map((id) => runs.get(id)?.created_by)
+    .filter(Boolean) as string[];
+  const owners = await getProfileNames(creatorIds);
+
+  return equipment.map((eq) => {
+    const run = eq.run_id ? runs.get(eq.run_id) : undefined;
+    const ownerId = run?.created_by ?? userId;
+    return toEquipmentProject({
+      equipmentId: eq.id,
+      label: eq.label,
+      runId: eq.run_id,
+      updatedAt: run?.created_at ?? eq.created_at,
+      workflow: run?.workflow_state ?? null,
+      routing: run?.routing ?? null,
+      specLocked: eq.run_id ? !!lockedMap.get(eq.run_id) : false,
+      ownerName: owners.get(ownerId) ?? "Team member",
+    });
+  });
+}
+
+export async function loadWorkflowRows(userId: string): Promise<V2WorkflowRow[]> {
+  const equipment = await getMyEquipment(userId);
+  const runIds = equipment.map((e) => e.run_id).filter(Boolean) as string[];
+  const [runs, lockedMap] = await Promise.all([
+    getRunSummaries(runIds),
+    specLockedForRuns(runIds),
+  ]);
+  const creatorIds = runIds
+    .map((id) => runs.get(id)?.created_by)
+    .filter(Boolean) as string[];
+  const owners = await getProfileNames(creatorIds);
+
+  return equipment
+    .filter((eq) => eq.run_id)
+    .map((eq) => {
+      const run = runs.get(eq.run_id!)!;
+      const project = toEquipmentProject({
+        equipmentId: eq.id,
+        label: eq.label,
+        runId: eq.run_id,
+        updatedAt: run.created_at,
+        workflow: run.workflow_state,
+        routing: run.routing,
+        specLocked: !!lockedMap.get(eq.run_id!),
+        ownerName: owners.get(run.created_by ?? userId) ?? "Team member",
+      });
+      return toWorkflowRow(project, run.workflow_state, !!lockedMap.get(eq.run_id!));
+    });
+}
+
+export async function loadQueueRows(userId: string): Promise<V2QueueRow[]> {
+  const awaiting = await getAwaitingMySignature(userId);
+  return awaitingToQueueRows(awaiting);
+}
+
+export async function loadTeamMembers(): Promise<V2OrgUser[]> {
+  const users = await getOrgUsers();
+  return users.map((u) => ({
+    id: u.id,
+    full_name: u.full_name,
+    role: u.role,
+  }));
+}
+
+export async function loadCompletedBinders(): Promise<V2CompletedBinder[]> {
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("runs")
+    .select("id, equipment_label, binder_path, workflow_state, created_at, equipment(label)")
+    .not("binder_path", "is", null)
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(`loadCompletedBinders: ${error.message}`);
+
+  return ((data ?? []) as Record<string, unknown>[]).map((row) => {
+    const equipment = row.equipment as { label?: string } | null;
+    const label =
+      equipment?.label ?? (row.equipment_label as string | null) ?? "Equipment";
+    return toCompletedBinder({
+      runId: row.id as string,
+      equipmentLabel: label,
+      binderPath: row.binder_path as string,
+      workflow: (row.workflow_state as WorkflowState | null) ?? null,
+      completedAt: row.created_at as string,
+      exportedBy: "QualForge",
+      exportedRole: "Export",
+    });
+  });
+}
+
+/** Workspace bootstrap — same data contract as app/(wizard)/workspace/page.tsx. */
+export async function loadWorkspaceProps(runId: string): Promise<V2WorkspaceProps | null> {
+  const run = await getRun(runId);
+  if (!run || !run.routing || !run.workflow_state) return null;
+
+  const specRow = await getSpec(runId);
+  if (!specRow || specRow.status !== "locked") return null;
+
+  const generated = await getDocuments(runId);
+  const initialDocs: InitialDoc[] = generated
+    .filter((d) => isGeneratedDocId(d.docId))
+    .map((d) => ({
+      docId: d.docId,
+      content: d.content,
+      fieldEditability: d.fieldEditability,
+      source: d.source,
+    }));
+
+  const auditRows = await getAuditLog(runId);
+  const initialAudit: AuditItem[] = auditRows.map((r) => ({
+    id: r.id,
+    actor: r.actor,
+    action: r.action,
+    target: r.target,
+    detail: r.detail,
+    ts: r.createdAt,
+  }));
+
+  const equipmentLabel =
+    run.equipment_label ?? run.routing.activityLabel ?? "the equipment";
+
+  return {
+    runId,
+    equipmentLabel,
+    documents: run.routing.documents,
+    additionalRequired: run.routing.additionalRequired,
+    initialState: run.workflow_state,
+    initialDocs,
+    initialAudit,
+  };
+}
+
+export async function loadVerifyPageData(runId: string) {
+  const run = await getRun(runId);
+  if (!run || !run.routing || !run.workflow_state) return null;
+
+  const specRow = await getSpec(runId);
+  const profile = specRow ? await getQualificationProfile(runId) : null;
+  const initial = specRow
+    ? {
+        spec: specRow.spec,
+        source_refs: specRow.source_refs,
+        disambiguation: specRow.disambiguation,
+        brochure_url: specRow.brochure_url,
+        field_status: specRow.field_status,
+        status: specRow.status,
+        locked_by: specRow.locked_by,
+        spec_fields: profile?.spec_fields,
+      }
+    : null;
+
+  return {
+    runId,
+    activityLabel: run.routing.activityLabel,
+    equipmentLabel: run.equipment_label ?? run.routing.activityLabel,
+    initial,
+  };
+}
+
+export async function loadGapsPageData(runId: string) {
+  const run = await getRun(runId);
+  if (!run || !run.routing || !run.workflow_state) return null;
+
+  const specRow = await getSpec(runId);
+  if (!specRow || specRow.status !== "locked") return null;
+
+  const { answers: seeded, prefilled } = prefillFromSpec(
+    specRow.spec,
+    specRow.field_status,
+  );
+  const saved = await getGaps(runId);
+
+  return {
+    runId,
+    activityLabel: run.routing.activityLabel,
+    equipmentLabel: run.equipment_label ?? run.routing.activityLabel,
+    initial: {
+      answers: { ...seeded, ...(saved?.answers ?? {}) },
+      na: saved?.na ?? {},
+      prefilled: Array.from(prefilled),
+    },
+  };
+}
+
+export async function loadCurrentUser() {
+  return getCurrentUser();
+}

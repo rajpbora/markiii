@@ -37,9 +37,12 @@ interface InitialSpec {
 export function SpecGate({
   runId,
   initial,
+  gapsHref = (id) => `/gaps?run=${encodeURIComponent(id)}`,
 }: {
   runId: string;
   initial: InitialSpec | null;
+  /** Override wizard navigation (e.g. v2 routes). */
+  gapsHref?: (runId: string) => string;
 }) {
   const router = useRouter();
   const [specFields, setSpecFields] = useState<SpecFieldMeta[]>(
@@ -306,7 +309,7 @@ export function SpecGate({
           <span className="ui-label text-ink-muted">
             Next: gap elicitation (step 3) — then URS → IQ → OQ → PQ generation.
           </span>
-          <Button onClick={() => router.push(`/gaps?run=${runId}`)}>
+          <Button onClick={() => router.push(gapsHref(runId))}>
             Continue to gap elicitation
             <ArrowRight aria-hidden />
           </Button>

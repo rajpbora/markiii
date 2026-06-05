@@ -23,9 +23,12 @@ interface InitialGaps {
 export function GapForm({
   runId,
   initial,
+  workspaceHref = (id) => `/workspace?run=${encodeURIComponent(id)}`,
 }: {
   runId: string;
   initial: InitialGaps;
+  /** Override wizard navigation (e.g. v2 routes). */
+  workspaceHref?: (runId: string) => string;
 }) {
   const router = useRouter();
   const [answers, setAnswers] = useState<Record<string, string>>(initial.answers ?? {});
@@ -83,7 +86,7 @@ export function GapForm({
     setContinuing(true);
     try {
       if (await persist("submitted")) {
-        router.push(`/workspace?run=${runId}`);
+        router.push(workspaceHref(runId));
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Save failed");
