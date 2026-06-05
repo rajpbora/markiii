@@ -1,16 +1,17 @@
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   hasNebiusEnv,
   nebiusToolCall,
   NEBIUS_MODEL_DRAFT,
 } from "../clients/nebius";
-import type { EquipmentSpec } from "../schemas/equipmentSpec";
+import { EQUIPMENT_SPEC_FIELDS, type EquipmentSpec } from "../schemas/equipmentSpec";
 import {
   QUALIFICATION_PROFILE_JSON_SCHEMA,
   validateQualificationProfile,
   type QualificationProfile,
 } from "../schemas/qualificationProfile";
+import { isSejongEquipment } from "./sejongDemo";
 
 // Qualification-profile generation — the LLM step that makes the system generic to
 // ANY equipment (playbook: "generic to any equipment"). After the EquipmentSpec is
@@ -37,7 +38,12 @@ const LIVE_BUDGET_MS = 90_000; // profile inference is opus-tier drafting
 
 export interface ProfileInput {
   equipmentLabel: string;
-  spec: EquipmentSpec;
+  /** Normalized equipment class hint (e.g. "lyophilizer"), when known from routing. */
+  equipmentType?: string;
+  /** Extracted spec, when discovery has already run. Optional — the profile is now
+   *  generated up front (from the equipment label/type) BEFORE discovery, so its
+   *  spec_fields can shape the discovery extraction. */
+  spec?: EquipmentSpec;
   intakeText?: string;
 }
 
@@ -57,38 +63,58 @@ The profile drives a downstream document set (URS, IQ, OQ, PQ). You decide the C
 Make every item appropriate to the equipment class. NEVER invent regulatory requirements. Call the emit_profile tool exactly once with the structured profile.`;
 
 function userMessage(input: ProfileInput): string {
+  const hasSpec = input.spec && Object.values(input.spec).some((v) => v != null && v !== "");
   return (
     `Equipment: ${input.equipmentLabel}\n` +
+    (input.equipmentType ? `Equipment class: ${input.equipmentType}\n` : "") +
     (input.intakeText ? `\nIntake notes: ${input.intakeText}\n` : "") +
-    `\nExtracted equipment specification (the SME-confirmed source of truth so far):\n` +
-    JSON.stringify(input.spec, null, 2) +
+    (hasSpec
+      ? `\nExtracted equipment specification (the SME-confirmed source of truth so far):\n` +
+        JSON.stringify(input.spec, null, 2)
+      : `\n(The spec has not been extracted yet — infer the profile from the equipment class.)`) +
     `\n\nProduce the qualification profile for this equipment now via emit_profile.`
   );
 }
 
-/** Read the cached profile (offline fallback). */
+/** Read the cached Sejong profile (offline fallback — Sejong demo ONLY). */
 async function loadFixture(): Promise<QualificationProfile> {
   const raw = await readFile(FIXTURE_PATH, "utf8");
   return validateQualificationProfile(JSON.parse(raw));
 }
 
-/** Persist the validated profile so the demo can run offline next time. */
-async function writeFixture(profile: QualificationProfile): Promise<void> {
-  await mkdir(join(process.cwd(), "data", "fixtures"), { recursive: true });
-  await writeFile(FIXTURE_PATH, JSON.stringify(profile, null, 2) + "\n", "utf8");
+/**
+ * Honest minimal profile for novel equipment when no LLM is available: just the base
+ * identification fields, blank, so the SME grid renders something correct (never the
+ * tablet-press defaults). In production Nebius is present, so the live path runs.
+ */
+function genericProfile(equipmentType: string): QualificationProfile {
+  return {
+    equipment_type: equipmentType || "equipment",
+    spec_fields: EQUIPMENT_SPEC_FIELDS.filter((f) => f.group === "identification"),
+    gap_questions: [],
+    iq_items: [],
+    oq_items: [],
+    pq_items: [],
+  };
 }
 
 /**
  * Infer the qualification profile for the given equipment. Live attempt under a hard
- * wall-clock budget; on no key / timeout / error, fall back to the cached fixture so
- * the demo always completes and can run offline (golden rule #7).
+ * wall-clock budget. On no key / timeout / error we fall back ONLY for the seeded
+ * Sejong demo (its committed fixture); any other equipment gets a minimal generic
+ * profile — never a Sejong placeholder. We no longer write the fixture (that
+ * cross-contaminated the Sejong seed with whatever ran last).
  */
 export async function generateProfile(
   input: ProfileInput,
 ): Promise<ProfileResult> {
-  if (!hasNebiusEnv()) {
-    return { profile: await loadFixture(), source: "fixture" };
-  }
+  const sejong = isSejongEquipment(input.equipmentLabel, input.equipmentType);
+  const fallback = async (): Promise<ProfileResult> =>
+    sejong
+      ? { profile: await loadFixture(), source: "fixture" }
+      : { profile: genericProfile(input.equipmentType ?? input.equipmentLabel), source: "fixture" };
+
+  if (!hasNebiusEnv()) return fallback();
 
   try {
     const raw = await nebiusToolCall({
@@ -99,11 +125,9 @@ export async function generateProfile(
       parameters: QUALIFICATION_PROFILE_JSON_SCHEMA as Record<string, unknown>,
       timeoutMs: LIVE_BUDGET_MS,
     });
-    const profile = validateQualificationProfile(raw);
-    await writeFixture(profile).catch(() => {});
-    return { profile, source: "live" };
+    return { profile: validateQualificationProfile(raw), source: "live" };
   } catch {
-    // aborted / network / no-tool-call / parse error — fall back to the fixture
-    return { profile: await loadFixture(), source: "fixture" };
+    // aborted / network / no-tool-call / parse error
+    return fallback();
   }
 }

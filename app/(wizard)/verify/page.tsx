@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { WorkflowRail } from "@/components/workflow/WorkflowRail";
 import { SpecGate } from "@/components/spec/SpecGate";
-import { getRun, getSpec } from "@/lib/db/queries";
+import { getRun, getSpec, getQualificationProfile } from "@/lib/db/queries";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,6 +22,9 @@ export default async function VerifyPage({
   if (!run || !run.routing || !run.workflow_state) redirect("/");
 
   const specRow = await getSpec(runId);
+  // Pass the per-equipment profile's spec_fields so a reloaded draft renders the grid
+  // for THIS equipment (not the tablet-press defaults).
+  const profile = specRow ? await getQualificationProfile(runId) : null;
   const initial = specRow
     ? {
         spec: specRow.spec,
@@ -31,6 +34,7 @@ export default async function VerifyPage({
         field_status: specRow.field_status,
         status: specRow.status,
         locked_by: specRow.locked_by,
+        spec_fields: profile?.spec_fields,
       }
     : null;
 

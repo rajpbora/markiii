@@ -6,11 +6,12 @@ import { Loader2, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   EQUIPMENT_SPEC_FIELDS,
-  SPEC_GROUP_LABELS,
+  specGroupLabel,
   emptySpec,
   deriveFieldStatus,
   type EquipmentSpec,
   type SpecFieldKey,
+  type SpecFieldMeta,
   type SpecFieldStatus,
   type SpecFieldStatusMap,
   type SpecGroup,
@@ -29,13 +30,9 @@ interface InitialSpec {
   field_status: SpecFieldStatusMap | null;
   status: "draft" | "locked";
   locked_by: string | null;
+  /** Per-equipment spec fields (from the QualificationProfile). Drives the grid. */
+  spec_fields?: SpecFieldMeta[];
 }
-
-// Distinct groups in field-declaration order (drives the section layout).
-const GROUP_ORDER: SpecGroup[] = EQUIPMENT_SPEC_FIELDS.reduce<SpecGroup[]>((acc, f) => {
-  if (!acc.includes(f.group)) acc.push(f.group);
-  return acc;
-}, []);
 
 export function SpecGate({
   runId,
@@ -45,6 +42,9 @@ export function SpecGate({
   initial: InitialSpec | null;
 }) {
   const router = useRouter();
+  const [specFields, setSpecFields] = useState<SpecFieldMeta[]>(
+    initial?.spec_fields?.length ? initial.spec_fields : EQUIPMENT_SPEC_FIELDS,
+  );
   const [spec, setSpec] = useState<EquipmentSpec>(initial?.spec ?? emptySpec());
   const [fieldStatus, setFieldStatus] = useState<SpecFieldStatusMap>(
     initial?.field_status ??
@@ -94,10 +94,8 @@ export function SpecGate({
           setError(data.error ?? "Discovery failed");
         } else {
           applyPayload(data);
-          setSourceNote(data.source === "fixture" ? "offline (cached fixture)" : data.source ?? null);
+          setSourceNote(sourceLabel(data.source));
           if (uploadedText) window.sessionStorage.removeItem(`qf-brochure-text-${runId}`);
-          // Kick off the per-equipment qualification profile (generalization).
-          if (!data.disambiguation) triggerProfile();
         }
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : "Discovery failed");
@@ -111,14 +109,13 @@ export function SpecGate({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Generate the per-equipment QualificationProfile (idempotent, fire-and-forget).
-  // Its spec_fields / gap_questions / IQ-OQ-PQ items drive downstream generation.
-  function triggerProfile() {
-    fetch("/api/generate-profile", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ runId }),
-    }).catch(() => {});
+  // The discovery routes ensure the per-equipment QualificationProfile server-side and
+  // return its spec_fields, so there's no separate client profile trigger anymore.
+  function sourceLabel(source?: string | null): string | null {
+    if (source === "fixture") return "offline (cached fixture)";
+    if (source === "knowledge") return "model knowledge — verify with SME";
+    if (source === "scaffold") return "no datasheet found — enter specs manually";
+    return source ?? null;
   }
 
   function applyPayload(data: {
@@ -127,19 +124,25 @@ export function SpecGate({
     disambiguation: Disambiguation | null;
     brochure_url: string | null;
     field_status?: SpecFieldStatusMap;
+    spec_fields?: SpecFieldMeta[];
   }) {
+    const fields = data.spec_fields?.length ? data.spec_fields : specFields;
+    if (data.spec_fields?.length) setSpecFields(data.spec_fields);
     setSpec(data.spec);
     setSourceRefs(data.source_refs ?? []);
     setDisambiguation(data.disambiguation ?? null);
     setBrochureUrl(data.brochure_url ?? null);
     setFieldStatus(
       data.field_status ??
-        deriveFieldStatus({
-          spec: data.spec,
-          source_refs: data.source_refs ?? [],
-          disambiguation: null,
-          brochure_url: data.brochure_url ?? null,
-        }),
+        deriveFieldStatus(
+          {
+            spec: data.spec,
+            source_refs: data.source_refs ?? [],
+            disambiguation: null,
+            brochure_url: data.brochure_url ?? null,
+          },
+          fields,
+        ),
     );
   }
 
@@ -152,6 +155,17 @@ export function SpecGate({
   const unknownCount = useMemo(
     () => Object.values(fieldStatus).filter((s) => s === "unknown").length,
     [fieldStatus],
+  );
+
+  // Distinct groups in field-declaration order (drives the section layout) — derived
+  // from the per-equipment spec_fields so the grid matches THIS equipment.
+  const groupOrder = useMemo<SpecGroup[]>(
+    () =>
+      specFields.reduce<SpecGroup[]>((acc, f) => {
+        if (!acc.includes(f.group)) acc.push(f.group);
+        return acc;
+      }, []),
+    [specFields],
   );
 
   function onChange(key: SpecFieldKey, v: string) {
@@ -177,8 +191,7 @@ export function SpecGate({
       if (!res.ok) setError(data.error ?? "Extraction failed");
       else {
         applyPayload(data);
-        setSourceNote(data.source === "fixture" ? "offline (cached fixture)" : data.source ?? null);
-        if (!data.disambiguation) triggerProfile();
+        setSourceNote(sourceLabel(data.source));
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Extraction failed");
@@ -254,11 +267,11 @@ export function SpecGate({
       )}
 
       <div className="mt-6 flex flex-col gap-6">
-        {GROUP_ORDER.map((group) => {
-          const fields = EQUIPMENT_SPEC_FIELDS.filter((f) => f.group === group);
+        {groupOrder.map((group) => {
+          const fields = specFields.filter((f) => f.group === group);
           return (
             <section key={group} className="rounded-md border border-hairline bg-surface p-5 shadow-card">
-              <h2 className="ui-micro text-ink-muted">{SPEC_GROUP_LABELS[group]}</h2>
+              <h2 className="ui-micro text-ink-muted">{specGroupLabel(group)}</h2>
               <div className="mt-1">
                 {fields.map((meta) => (
                   <SpecFieldRow

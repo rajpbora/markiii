@@ -39,18 +39,17 @@ export async function POST(req: Request) {
   }
 
   const run = await getRun(runId);
+  // The profile is generated UP FRONT (before discovery) so its spec_fields shape the
+  // discovery extraction + the SME grid. The spec is optional — pass it if discovery
+  // already ran, to enrich the profile.
   const spec = await getSpec(runId);
-  if (!spec) {
-    return NextResponse.json(
-      { error: "No spec for this run yet — run discovery/extraction first" },
-      { status: 409 },
-    );
-  }
 
   const equipmentLabel = run?.equipment_label || "equipment";
+  const equipmentType = run?.routing?.extractedEquipment?.equipmentType ?? undefined;
   const { profile, source } = await generateProfile({
     equipmentLabel,
-    spec: spec.spec,
+    equipmentType,
+    spec: spec?.spec,
     intakeText: run?.intake_text ?? undefined,
   });
 

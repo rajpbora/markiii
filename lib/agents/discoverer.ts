@@ -1,32 +1,44 @@
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type Anthropic from "@anthropic-ai/sdk";
 import { getAnthropic, hasAnthropicEnv, MODEL_FAST } from "../clients/anthropic";
 import { hasNebiusEnv, NEBIUS_MODEL_FAST, nebiusToolCall } from "../clients/nebius";
 import {
+  buildSpecJsonSchema,
   deriveFieldStatus,
-  EQUIPMENT_SPEC_JSON_SCHEMA,
+  emptySpec,
+  EQUIPMENT_SPEC_FIELDS,
   validateEquipmentSpec,
+  type SpecFieldMeta,
   type SpecPayload,
 } from "../schemas/equipmentSpec";
 
-// Brochure discovery + spec extraction (playbook §6, golden rules #6/#7).
+// Brochure discovery + spec extraction (playbook §6, golden rules #6/#7), now fully
+// equipment-DYNAMIC. The caller passes the run's equipment context (label, manufacturer,
+// model, class) AND the per-equipment profile's spec_fields, so the search is targeted
+// and the extracted fields are the RIGHT fields for THIS equipment — not a tablet press.
 //
-// Live path: ask the FAST model to web-search the manufacturer datasheet (Sejong,
-// US-distributed by Key International, which hosts public PDFs), read it, and call
-// the `extract_spec` tool with structured specs + per-field source_refs. If the
-// model/config is ambiguous it populates `disambiguation` instead of guessing.
-//
-// On success we WRITE THROUGH to the fixture so the demo can also run offline; on
-// a missing key / network error we READ the fixture. Either way the caller gets
-// the same validated SpecPayload shape.
+// Fallback ladder (no Sejong placeholder is EVER served for other equipment):
+//   1. uploaded brochure text → Nebius extract (no web_search)
+//   2. Anthropic web_search → targeted live discovery
+//   3. (Sejong demo only) the committed sejong-grc-spec fixture
+//   4. Nebius "from knowledge" extraction (no web_search) for the named equipment
+//   5. an honest empty editable scaffold built from the profile's spec_fields
+// We never write fixtures at runtime (that cross-contaminated the Sejong seed).
 
 const FIXTURE_PATH = join(process.cwd(), "data", "fixtures", "sejong-grc-spec.json");
 
 export interface DiscoverInput {
   manufacturer?: string;
-  model?: string; // a resolved model (e.g. after a disambiguation answer)
+  model?: string; // a resolved/known model (exact model → targeted search, no disambiguation)
+  equipmentType?: string; // normalized class, e.g. "lyophilizer"
+  label?: string; // human equipment label, e.g. "LyoBeta Mini"
   freeText?: string; // the original intake text
+  /** The per-equipment spec field set (from the QualificationProfile). Drives the
+   *  extract schema, validation, and the empty scaffold. Defaults to the tablet-press set. */
+  specFields?: SpecFieldMeta[];
+  /** True only for the seeded Sejong demo — gates the committed offline fixture. */
+  allowSejongFixture?: boolean;
   /**
    * Text of an uploaded brochure/manual (PDF or Markdown, already parsed). When
    * present we extract the spec from THIS text via Nebius — no Anthropic, no
@@ -36,41 +48,23 @@ export interface DiscoverInput {
 }
 
 export interface DiscoverResult extends SpecPayload {
-  source: "live" | "fixture";
+  source: "live" | "knowledge" | "scaffold" | "fixture";
 }
 
-/** Read the cached resolved datasheet + extracted spec (offline fallback). */
+/** Read the cached resolved datasheet + extracted spec (Sejong demo offline fallback). */
 export async function loadFixture(): Promise<SpecPayload> {
   const raw = await readFile(FIXTURE_PATH, "utf8");
   return validateEquipmentSpec(JSON.parse(raw));
 }
 
-/** Persist the resolved datasheet ref + spec so the demo can run offline next time. */
-async function writeFixture(payload: SpecPayload): Promise<void> {
-  await mkdir(join(process.cwd(), "data", "fixtures"), { recursive: true });
-  const body = {
-    resolved_datasheet: {
-      manufacturer: payload.spec.manufacturer,
-      distributor: payload.spec.distributor,
-      model: payload.spec.model,
-      series: payload.spec.series,
-      brochure_url: payload.brochure_url,
-    },
-    spec: payload.spec,
-    source_refs: payload.source_refs,
-    disambiguation: payload.disambiguation,
-  };
-  await writeFile(FIXTURE_PATH, JSON.stringify(body, null, 2) + "\n", "utf8");
-}
-
-const SYSTEM = `You are a regulatory equipment-qualification assistant. Find the public manufacturer datasheet for the described equipment and extract its specifications.
+const LIVE_SYSTEM = `You are a regulatory equipment-qualification assistant. Find the public manufacturer datasheet for the described equipment and extract its specifications.
 
 Rules:
-- Public data only. The Sejong rotary tablet press is distributed in the US by Key International, which hosts public PDF datasheets — prefer those.
+- Public data only. Prefer the manufacturer's own datasheet / brochure PDF (or an authorized distributor's).
 - Use the web_search tool to locate and read the datasheet before extracting.
 - Extract values ONLY from the datasheet. NEVER guess or fabricate a spec. Omit any field the datasheet does not state.
 - Record a source_ref (field, brochure_url, page) for every field you fill.
-- If the specific model/config is ambiguous (e.g. which GRC model, station count, or tooling type), DO NOT pick one — instead populate the "disambiguation" field with one targeted question and the candidate options.
+- If the specific model/config is ambiguous (e.g. which variant, capacity, or configuration), DO NOT pick one — instead populate the "disambiguation" field with one targeted question and the candidate options.
 - When you have searched and read the datasheet, call the extract_spec tool exactly once with your findings.`;
 
 // Extraction from an UPLOADED datasheet (no web search): the model reads only the
@@ -84,35 +78,104 @@ Rules:
 - If the specific model/config is ambiguous from the text, populate "disambiguation" with one targeted question and the candidate options instead of guessing.
 - Call the extract_spec tool exactly once with your findings.`;
 
+// Extraction from the model's GENERAL KNOWLEDGE (no web search, no datasheet). Used when
+// web_search isn't available. Honest about provenance: no source_refs, flagged for SME.
+const KNOWLEDGE_SYSTEM = `You are a regulatory equipment-qualification assistant. Using your general knowledge of the NAMED equipment, fill the specification schema with values that are standard/typical for that specific equipment.
+
+Rules:
+- Fill ONLY values you are reasonably confident are correct for this specific model/family. OMIT anything uncertain — never fabricate.
+- Do NOT populate source_refs — these values are knowledge-based (not read from a datasheet) and will be flagged for SME verification.
+- If the exact model/configuration is genuinely ambiguous AND not already specified by the user, populate "disambiguation" with ONE targeted question and the candidate options. Otherwise extract directly without asking.
+- Call the extract_spec tool exactly once.`;
+
 // Keep the uploaded text within the FAST model's context window.
 const UPLOAD_TEXT_LIMIT = 40_000;
 
+function fieldsOf(input: DiscoverInput): SpecFieldMeta[] {
+  return input.specFields && input.specFields.length ? input.specFields : EQUIPMENT_SPEC_FIELDS;
+}
+
+/** A one-line description of the equipment for targeted search / extraction prompts. */
+function equipmentDescriptor(input: DiscoverInput): string {
+  const parts = [input.manufacturer, input.model ?? input.label, input.equipmentType].filter(
+    (s): s is string => Boolean(s && s.trim()),
+  );
+  if (parts.length) return parts.join(" ");
+  return input.freeText ?? input.label ?? "the described equipment";
+}
+
+/** Does this payload carry any actual extracted data (a value or a disambiguation)? */
+function hasData(payload: SpecPayload): boolean {
+  if (payload.disambiguation) return true;
+  return Object.values(payload.spec).some((v) => v != null && v !== "");
+}
+
 /** Extract the spec from already-parsed uploaded brochure text via Nebius (no web_search). */
-async function extractFromUploadedText(uploadedText: string): Promise<DiscoverResult | null> {
+async function extractFromUploadedText(
+  uploadedText: string,
+  fields: SpecFieldMeta[],
+): Promise<DiscoverResult | null> {
   const text = uploadedText.slice(0, UPLOAD_TEXT_LIMIT);
   const args = await nebiusToolCall({
     model: NEBIUS_MODEL_FAST,
     system: UPLOAD_SYSTEM,
     user: `Datasheet / manual text:\n\n${text}`,
     toolName: "extract_spec",
-    parameters: EQUIPMENT_SPEC_JSON_SCHEMA as Record<string, unknown>,
+    parameters: buildSpecJsonSchema(fields) as Record<string, unknown>,
     timeoutMs: LIVE_BUDGET_MS,
   });
-  const payload = validateEquipmentSpec(args);
-  const field_status = deriveFieldStatus(payload);
-  const withStatus: SpecPayload = { ...payload, field_status };
-  if (!payload.disambiguation) {
-    await writeFixture(withStatus).catch(() => {});
-  }
-  return { ...withStatus, source: "live" };
+  const payload = validateEquipmentSpec(args, fields);
+  const field_status = deriveFieldStatus(payload, fields);
+  return { ...payload, field_status, source: "live" };
 }
 
-const EXTRACT_TOOL: Anthropic.Tool = {
-  name: "extract_spec",
-  description:
-    "Return the extracted EquipmentSpec with per-field source_refs (or a disambiguation question if the model/config is ambiguous).",
-  input_schema: EQUIPMENT_SPEC_JSON_SCHEMA as Anthropic.Tool.InputSchema,
-};
+/** Extract the spec from the model's knowledge of the named equipment via Nebius (no web_search). */
+async function extractFromKnowledge(
+  input: DiscoverInput,
+  fields: SpecFieldMeta[],
+): Promise<DiscoverResult | null> {
+  const user =
+    `Equipment: ${input.label ?? input.freeText ?? equipmentDescriptor(input)}\n` +
+    (input.manufacturer ? `Manufacturer: ${input.manufacturer}\n` : "") +
+    (input.model ? `Model: ${input.model}\n` : "") +
+    (input.equipmentType ? `Equipment class: ${input.equipmentType}\n` : "") +
+    (input.model
+      ? `\nThe model is confirmed — extract its specs directly; do NOT ask a disambiguation question.`
+      : `\nIf the exact model is ambiguous, ask one targeted disambiguation question instead of guessing.`) +
+    `\n\nExtract the specification now via extract_spec.`;
+  const args = await nebiusToolCall({
+    model: NEBIUS_MODEL_FAST,
+    system: KNOWLEDGE_SYSTEM,
+    user,
+    toolName: "extract_spec",
+    parameters: buildSpecJsonSchema(fields) as Record<string, unknown>,
+    timeoutMs: LIVE_BUDGET_MS,
+  });
+  const payload = validateEquipmentSpec(args, fields);
+  // Knowledge-based values are not from a datasheet — drop any source_refs the model invented.
+  const cleaned: SpecPayload = { ...payload, source_refs: [], brochure_url: null };
+  if (!hasData(cleaned)) return null; // no useful data → caller falls to the empty scaffold
+  const field_status = deriveFieldStatus(cleaned, fields);
+  return { ...cleaned, field_status, source: "knowledge" };
+}
+
+/** Honest empty editable scaffold from the profile fields (identity prefilled). Never Sejong. */
+function emptyScaffold(input: DiscoverInput, fields: SpecFieldMeta[]): DiscoverResult {
+  const spec = emptySpec(fields);
+  if ("manufacturer" in spec && input.manufacturer) spec.manufacturer = input.manufacturer;
+  if ("model" in spec && (input.model || input.label)) spec.model = input.model ?? input.label ?? null;
+  const payload: SpecPayload = { spec, source_refs: [], disambiguation: null, brochure_url: null };
+  return { ...payload, field_status: deriveFieldStatus(payload, fields), source: "scaffold" };
+}
+
+function buildExtractTool(fields: SpecFieldMeta[]): Anthropic.Tool {
+  return {
+    name: "extract_spec",
+    description:
+      "Return the extracted EquipmentSpec with per-field source_refs (or a disambiguation question if the model/config is ambiguous).",
+    input_schema: buildSpecJsonSchema(fields) as Anthropic.Tool.InputSchema,
+  };
+}
 
 // web_search_20260209 (dynamic filtering) — supported on Sonnet 4.6.
 const WEB_SEARCH_TOOL = { type: "web_search_20260209", name: "web_search" } as const;
@@ -128,33 +191,35 @@ function findExtractInput(content: Anthropic.ContentBlock[]): unknown | null {
 
 // Wall-clock budget for the whole live attempt. A single web_search call can run
 // the server-side search loop for minutes; without a hard ceiling the demo hangs.
-// On timeout we abort the request and fall back to the cached fixture (golden rule #7).
 const LIVE_BUDGET_MS = 55_000;
 
-/** The live discovery loop, cancellable via AbortSignal. */
+/** The live (web_search) discovery loop, cancellable via AbortSignal. */
 async function liveDiscover(
   input: DiscoverInput,
+  fields: SpecFieldMeta[],
   signal: AbortSignal,
 ): Promise<DiscoverResult | null> {
   const client = getAnthropic();
+  const descriptor = equipmentDescriptor(input);
   const ask =
-    `Equipment intake: ${input.freeText ?? input.manufacturer ?? "Sejong rotary tablet press"}.` +
+    `Equipment intake: ${input.freeText ?? descriptor}.\n` +
+    `Search the web for: "${descriptor} datasheet specifications". ` +
     (input.model
-      ? `\nThe SME has confirmed the model is: ${input.model}. Extract that model's specs (no disambiguation needed). Limit web searches to what's needed, then call extract_spec.`
-      : "");
+      ? `The SME has confirmed the model is "${input.model}" — extract that model's specs (no disambiguation needed). `
+      : "") +
+    `Limit web searches to what's needed, then call extract_spec.`;
 
   const messages: Anthropic.MessageParam[] = [{ role: "user", content: ask }];
-  const tools: Anthropic.ToolUnion[] = [WEB_SEARCH_TOOL, EXTRACT_TOOL];
+  const tools: Anthropic.ToolUnion[] = [WEB_SEARCH_TOOL, buildExtractTool(fields)];
 
-  // Bounded loop: one free round to search + read, then FORCE the extract_spec
-  // tool so a chatty model can't spin the live demo.
+  // Bounded loop: one free round to search + read, then FORCE the extract_spec tool.
   for (let i = 0; i < 4; i++) {
-    const forceExtract = i >= 1; // after one search round, make it emit the tool
+    const forceExtract = i >= 1;
     const res = await client.messages.create(
       {
         model: MODEL_FAST,
         max_tokens: 4096,
-        system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
+        system: [{ type: "text", text: LIVE_SYSTEM, cache_control: { type: "ephemeral" } }],
         tools,
         tool_choice: forceExtract ? { type: "tool", name: "extract_spec" } : { type: "auto" },
         messages,
@@ -164,13 +229,9 @@ async function liveDiscover(
 
     const extracted = findExtractInput(res.content);
     if (extracted) {
-      const payload = validateEquipmentSpec(extracted);
-      // Cache the resolved datasheet only when we actually got specs (not a bare
-      // disambiguation), so the offline fixture stays a complete spec.
-      if (!payload.disambiguation) {
-        await writeFixture(payload).catch(() => {});
-      }
-      return { ...payload, source: "live" };
+      const payload = validateEquipmentSpec(extracted, fields);
+      const field_status = deriveFieldStatus(payload, fields);
+      return { ...payload, field_status, source: "live" };
     }
 
     messages.push({ role: "assistant", content: res.content });
@@ -186,36 +247,53 @@ async function liveDiscover(
 }
 
 /**
- * Discover + extract live, with a fixture fallback. The live attempt runs under a
- * hard wall-clock budget; on timeout / error / no-key it returns the cached fixture
- * so the demo always completes the gate.
+ * Discover + extract, fully equipment-dynamic. Tries (in order) uploaded text →
+ * web_search → the Sejong fixture (demo only) → Nebius-from-knowledge → an empty
+ * scaffold. NEVER serves the Sejong fixture for non-Sejong equipment.
  */
 export async function discoverSpec(input: DiscoverInput): Promise<DiscoverResult> {
-  // Uploaded-brochure path: extract from THAT text via Nebius — no web_search.
+  const fields = fieldsOf(input);
+
+  // 1. Uploaded-brochure path: extract from THAT text via Nebius — no web_search.
   const uploaded = input.uploadedText?.trim();
   if (uploaded && hasNebiusEnv()) {
     try {
-      const result = await extractFromUploadedText(uploaded);
+      const result = await extractFromUploadedText(uploaded, fields);
+      if (result && hasData(result)) return result;
+    } catch {
+      // fall through to the other paths
+    }
+  }
+
+  // 2. Live web_search discovery (targeted) when an Anthropic key is present.
+  if (hasAnthropicEnv()) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), LIVE_BUDGET_MS);
+    try {
+      const result = await liveDiscover(input, fields, controller.signal);
+      if (result && hasData(result)) return result;
+    } catch {
+      // aborted / network / parse error — fall through
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // 3. Sejong demo only: the curated offline fixture (preserves its GRC disambiguation).
+  if (input.allowSejongFixture) {
+    return { ...(await loadFixture()), source: "fixture" };
+  }
+
+  // 4. Nebius from-knowledge extraction (no web_search) for the named equipment.
+  if (hasNebiusEnv()) {
+    try {
+      const result = await extractFromKnowledge(input, fields);
       if (result) return result;
     } catch {
-      // parse / timeout error — fall through to the fixture
+      // fall through to the scaffold
     }
-    return { ...(await loadFixture()), source: "fixture" };
   }
 
-  if (!hasAnthropicEnv()) {
-    return { ...(await loadFixture()), source: "fixture" };
-  }
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), LIVE_BUDGET_MS);
-  try {
-    const result = await liveDiscover(input, controller.signal);
-    if (result) return result;
-  } catch {
-    // aborted / network / parse error — fall through to the fixture
-  } finally {
-    clearTimeout(timer);
-  }
-  return { ...(await loadFixture()), source: "fixture" };
+  // 5. Honest empty editable scaffold — never a Sejong placeholder.
+  return emptyScaffold(input, fields);
 }
