@@ -5,6 +5,7 @@ import tailwindcssAnimate from "tailwindcss-animate";
 // single source of truth). Here we map them to Tailwind utilities so components
 // can use `bg-surface`, `text-ink-muted`, `border-hairline`, etc.
 const config: Config = {
+  darkMode: "class",
   content: [
     "./app/**/*.{ts,tsx}",
     "./components/**/*.{ts,tsx}",
@@ -44,6 +45,7 @@ const config: Config = {
         // Form-view field tints.
         "field-editable-bg": "var(--field-editable-bg)",
         "field-editable-line": "var(--field-editable-line)",
+        "avatar-bg": "var(--avatar-bg)",
       },
       fontFamily: {
         sans: ["var(--font-plex-sans)", "system-ui", "sans-serif"],

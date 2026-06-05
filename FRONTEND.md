@@ -87,6 +87,17 @@ Confirm `.env.local` has valid Supabase URL and keys. Restart `npm run dev` afte
 
 With `NEBIUS_API_KEY` and `ANTHROPIC_API_KEY` blank, the Sejong tablet-press scenario can run from cached fixtures in `data/fixtures/`.
 
+## Dark mode
+
+Use the **moon / sun** button (bottom-right on every page, or in the v2 top bar next to Sign out). Theme follows your system preference by default and is saved in the browser.
+
 ## More detail
 
 Product overview, architecture, and deployment: see [README.md](./README.md).
+
+
+<!-- Field	Value
+Email
+demo@qualforge.test
+Password
+DemoQualForge1! -->

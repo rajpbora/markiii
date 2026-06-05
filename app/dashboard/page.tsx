@@ -67,7 +67,7 @@ export default function DashboardPage() {
     <div style={{ maxWidth: 880, margin: "40px auto", fontFamily: "system-ui", padding: "0 16px" }}>
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 28 }}>
         <h1 style={{ fontSize: 24 }}>QualForge</h1>
-        <div style={{ fontSize: 13, color: "#666" }}>
+        <div style={{ fontSize: 13, color: "var(--ink-secondary)" }}>
           {me} · <button onClick={signOut} style={linkBtn}>Sign out</button>
         </div>
       </header>
@@ -95,7 +95,15 @@ export default function DashboardPage() {
             placeholder="New equipment (e.g. Bosch capsule filler GKF 1400)"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            style={{ flex: 1, padding: "9px 12px", border: "1px solid #ccc", borderRadius: 6, fontSize: 14 }}
+            style={{
+              flex: 1,
+              padding: "9px 12px",
+              border: "1px solid var(--line-strong)",
+              borderRadius: 6,
+              fontSize: 14,
+              background: "var(--surface)",
+              color: "var(--ink)",
+            }}
           />
           <button type="submit" disabled={busy} style={primaryBtn}>{busy ? "…" : "Add + qualify"}</button>
         </form>
@@ -123,10 +131,20 @@ export default function DashboardPage() {
   );
 }
 
-const h2: React.CSSProperties = { fontSize: 16, marginBottom: 12, display: "flex", alignItems: "center", gap: 8 };
-const muted: React.CSSProperties = { color: "#888", fontSize: 14 };
-const card: React.CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 14px", border: "1px solid #e3e3e3", borderRadius: 8, fontSize: 14 };
-const badge: React.CSSProperties = { background: "#c0392b", color: "#fff", borderRadius: 10, padding: "1px 8px", fontSize: 12 };
-const primaryBtn: React.CSSProperties = { padding: "9px 14px", border: "none", borderRadius: 6, background: "#1a1a1a", color: "#fff", fontSize: 14, cursor: "pointer" };
-const primaryLink: React.CSSProperties = { color: "#1a56db", textDecoration: "none", fontSize: 14 };
-const linkBtn: React.CSSProperties = { background: "none", border: "none", color: "#1a56db", cursor: "pointer", fontSize: 13 };
+const h2: React.CSSProperties = { fontSize: 16, marginBottom: 12, display: "flex", alignItems: "center", gap: 8, color: "var(--ink)" };
+const muted: React.CSSProperties = { color: "var(--ink-muted)", fontSize: 14 };
+const card: React.CSSProperties = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  padding: "12px 14px",
+  border: "1px solid var(--hairline)",
+  borderRadius: 8,
+  fontSize: 14,
+  background: "var(--surface)",
+  color: "var(--ink)",
+};
+const badge: React.CSSProperties = { background: "var(--return-fg)", color: "#fff", borderRadius: 10, padding: "1px 8px", fontSize: 12 };
+const primaryBtn: React.CSSProperties = { padding: "9px 14px", border: "none", borderRadius: 6, background: "var(--primary)", color: "#fff", fontSize: 14, cursor: "pointer" };
+const primaryLink: React.CSSProperties = { color: "var(--primary)", textDecoration: "none", fontSize: 14 };
+const linkBtn: React.CSSProperties = { background: "none", border: "none", color: "var(--primary)", cursor: "pointer", fontSize: 13 };

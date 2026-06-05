@@ -12,7 +12,7 @@ export function V2Avatar({
   return (
     <span
       className={cn(
-        "inline-grid shrink-0 place-items-center rounded-full bg-[#E4E8EF] text-[11px] font-semibold text-primary",
+        "inline-grid shrink-0 place-items-center rounded-full bg-avatar-bg text-[11px] font-semibold text-primary",
         className,
       )}
       style={{ width: size, height: size }}

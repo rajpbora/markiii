@@ -8,6 +8,7 @@ import { getBrowserSupabase } from "@/lib/db/supabaseBrowser";
 import { V2AuthShell } from "./V2AuthShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 
 export function V2SignInForm() {
   return (
@@ -100,9 +101,8 @@ function V2SignInFormInner() {
               Forgot?
             </button>
           </div>
-          <Input
+          <PasswordInput
             id="v2-password"
-            type="password"
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}

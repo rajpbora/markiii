@@ -8,6 +8,7 @@ import { getBrowserSupabase } from "@/lib/db/supabaseBrowser";
 import { V2AuthShell } from "./V2AuthShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { cn } from "@/lib/utils";
 
 const ROLES = [
@@ -128,9 +129,8 @@ export function V2SignUpForm() {
             <label htmlFor="v2-signup-password" className="ui-label mb-1.5 block text-ink-secondary">
               Password
             </label>
-            <Input
+            <PasswordInput
               id="v2-signup-password"
-              type="password"
               autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}

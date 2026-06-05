@@ -60,4 +60,48 @@
   --rail-w: 300px;
   --audit-w: 320px;
   --topbar-h: 60px;
+
+  /* Chrome accents */
+  --avatar-bg: #e4e8ef;
+}
+
+/* Night mode — warm ink-and-paper inverted (same semantic tokens, darker surfaces). */
+html.dark {
+  --bg-app: #121110;
+  --surface: #1a1917;
+  --paper: #211f1c;
+
+  --ink: #f4f3ef;
+  --ink-secondary: #c8c2b6;
+  --ink-muted: #8c8779;
+
+  --hairline: #2c2a26;
+  --line-strong: #3a3731;
+
+  --primary: #6b9fd4;
+  --primary-hover: #84b3e0;
+  --primary-tint: #1a2838;
+  --primary-ring: rgba(107, 159, 212, 0.28);
+
+  --locked-fg: #a8a294;
+  --locked-bg: #242220;
+  --active-fg: #8eb8e8;
+  --active-bg: #1a2838;
+  --prog-fg: #e0b060;
+  --prog-bg: #2a2218;
+  --await-fg: #5ec4bc;
+  --await-bg: #152826;
+  --signed-fg: #6ecf96;
+  --signed-bg: #15241c;
+  --return-fg: #e8887c;
+  --return-bg: #2a1816;
+
+  --field-editable-bg: #1c2430;
+  --field-editable-line: #3a4d66;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-doc: 0 1px 3px rgba(0, 0, 0, 0.4), 0 10px 30px rgba(0, 0, 0, 0.35);
+  --shadow-modal: 0 12px 40px rgba(0, 0, 0, 0.55);
+
+  --avatar-bg: #2a3544;
 }

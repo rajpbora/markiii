@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Sans, IBM_Plex_Mono, IBM_Plex_Serif } from "next/font/google";
+import { ThemeProvider } from "@/components/theme/ThemeProvider";
+import { ThemeToggleDock } from "@/components/theme/ThemeToggleDock";
 import "./styles/tokens.css";
 import "./globals.css";
 
@@ -44,8 +46,14 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${plexSans.variable} ${plexMono.variable} ${plexSerif.variable}`}
+      suppressHydrationWarning
     >
-      <body>{children}</body>
+      <body>
+        <ThemeProvider>
+          {children}
+          <ThemeToggleDock />
+        </ThemeProvider>
+      </body>
     </html>
   );
 }

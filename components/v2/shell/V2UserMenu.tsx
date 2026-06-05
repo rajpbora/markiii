@@ -7,6 +7,7 @@ import { LogOut } from "lucide-react";
 import { getBrowserSupabase } from "@/lib/db/supabaseBrowser";
 import { fetchCurrentUser } from "@/lib/v2/adapters/api";
 import { initialsFromName } from "@/lib/v2/adapters/mappers";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { V2Avatar } from "./V2Avatar";
 import { Button } from "@/components/ui/button";
 
@@ -47,6 +48,7 @@ export function V2UserMenu() {
           <span className="text-[11px] text-ink-muted">{role}</span>
         </span>
       </Link>
+      <ThemeToggle />
       <Button type="button" variant="ghost" size="sm" onClick={() => void signOut()}>
         <LogOut strokeWidth={1.75} aria-hidden />
         Sign out

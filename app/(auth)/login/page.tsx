@@ -40,7 +40,7 @@ function LoginForm() {
   return (
     <div style={{ maxWidth: 360, margin: "10vh auto", fontFamily: "system-ui" }}>
       <h1 style={{ fontSize: 22, marginBottom: 4 }}>QualForge</h1>
-      <p style={{ color: "#666", marginBottom: 20 }}>Sign in to your workspace</p>
+      <p style={{ color: "var(--ink-secondary)", marginBottom: 20 }}>Sign in to your workspace</p>
       <form onSubmit={onSubmit} style={{ display: "grid", gap: 10 }}>
         <input
           type="email"
@@ -58,7 +58,7 @@ function LoginForm() {
           required
           style={inputStyle}
         />
-        {error && <p style={{ color: "#c0392b", fontSize: 13 }}>{error}</p>}
+        {error && <p style={{ color: "var(--return-fg)", fontSize: 13 }}>{error}</p>}
         <button type="submit" disabled={busy} style={buttonStyle}>
           {busy ? "Signing in…" : "Sign in"}
         </button>
@@ -72,15 +72,17 @@ function LoginForm() {
 
 const inputStyle: React.CSSProperties = {
   padding: "10px 12px",
-  border: "1px solid #ccc",
+  border: "1px solid var(--line-strong)",
   borderRadius: 6,
   fontSize: 14,
+  background: "var(--surface)",
+  color: "var(--ink)",
 };
 const buttonStyle: React.CSSProperties = {
   padding: "10px 12px",
   border: "none",
   borderRadius: 6,
-  background: "#1a1a1a",
+  background: "var(--primary)",
   color: "#fff",
   fontSize: 14,
   cursor: "pointer",

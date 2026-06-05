@@ -64,7 +64,7 @@ export function V2FieldExecution() {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="mono-id text-ink-muted">QF-IOQ-001 · Rev 1.0</span>
-            <span className="mono-id inline-flex items-center gap-1.5 rounded-sm bg-[#E7EEF6] px-2 py-0.5 text-[11px] font-semibold text-[#1F4E79]">
+            <span className="mono-id inline-flex items-center gap-1.5 rounded-sm bg-active-bg px-2 py-0.5 text-[11px] font-semibold text-active-fg">
               <Minus className="size-3" strokeWidth={2} aria-hidden />
               In execution
             </span>
@@ -83,7 +83,7 @@ export function V2FieldExecution() {
         <div className="min-w-0 flex-1 overflow-auto bg-surface">
           <table className="w-full min-w-[720px] border-collapse text-left text-[12.5px]">
             <thead>
-              <tr className="sticky top-0 z-[1] border-b border-line-strong bg-[#F7F5F1]">
+              <tr className="sticky top-0 z-[1] border-b border-line-strong bg-paper">
                 <th className="w-[140px] px-3 py-2.5 text-[10.5px] font-semibold uppercase tracking-wide text-ink-secondary">
                   Step / Trace
                 </th>
@@ -103,7 +103,7 @@ export function V2FieldExecution() {
               {V2_EXEC_STEPS.map((s, idx) => {
                 const r = rec[s.id] ?? {};
                 const rowCls =
-                  r.r === "pass" ? "bg-[#FCFDFB]" : r.r === "fail" ? "bg-[#FCF4F2]" : "";
+                  r.r === "pass" ? "bg-signed-bg/40" : r.r === "fail" ? "bg-return-bg/40" : "";
                 return (
                   <tr key={s.id} className={cn("border-b border-hairline align-top", rowCls)}>
                     <td className="px-3 py-3">
@@ -123,7 +123,7 @@ export function V2FieldExecution() {
                         value={r.a ?? ""}
                         onChange={(e) => set(s.id, { a: e.target.value })}
                         placeholder="Record observed value / outcome…"
-                        className="w-full rounded-md border border-field-editable-line bg-field-editable-bg px-2.5 py-1.5 font-serif text-[13.5px] text-ink placeholder:italic placeholder:text-[#B3AEA2] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
+                        className="w-full rounded-md border border-field-editable-line bg-field-editable-bg px-2.5 py-1.5 font-serif text-[13.5px] text-ink placeholder:italic placeholder:text-ink-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15"
                       />
                       <button
                         type="button"
@@ -143,7 +143,7 @@ export function V2FieldExecution() {
                             value={r.dev ?? ""}
                             onChange={(e) => set(s.id, { dev: e.target.value })}
                             placeholder="Describe the deviation, immediate action, and impact on the requirement…"
-                            className="mt-2 w-full resize-none rounded-md border border-[#E2C4BD] bg-surface px-2.5 py-2 text-[12.5px] leading-relaxed text-ink focus:border-return-fg focus:outline-none"
+                            className="mt-2 w-full resize-none rounded-md border border-return-fg/30 bg-surface px-2.5 py-2 text-[12.5px] leading-relaxed text-ink focus:border-return-fg focus:outline-none"
                           />
                           <div className="mt-2 flex flex-wrap items-center gap-1.5">
                             <span className="text-[10.5px] text-ink-secondary">Classification:</span>
@@ -155,7 +155,7 @@ export function V2FieldExecution() {
                                 className={cn(
                                   "mono-id rounded-[5px] border px-2 py-0.5 text-[10.5px]",
                                   r.cls === c
-                                    ? "border-return-fg bg-white font-semibold text-return-fg"
+                                    ? "border-return-fg bg-surface font-semibold text-return-fg"
                                     : "border-line-strong bg-surface text-ink-secondary",
                                 )}
                               >

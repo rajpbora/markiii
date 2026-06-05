@@ -45,7 +45,7 @@ export default function SignupPage() {
   return (
     <div style={{ maxWidth: 360, margin: "8vh auto", fontFamily: "system-ui" }}>
       <h1 style={{ fontSize: 22, marginBottom: 4 }}>Create your account</h1>
-      <p style={{ color: "#666", marginBottom: 20 }}>QualForge workspace</p>
+      <p style={{ color: "var(--ink-secondary)", marginBottom: 20 }}>QualForge workspace</p>
       <form onSubmit={onSubmit} style={{ display: "grid", gap: 10 }}>
         <input placeholder="Full name" value={fullName} onChange={(e) => setFullName(e.target.value)} required style={inputStyle} />
         <select value={role} onChange={(e) => setRole(e.target.value)} style={inputStyle}>
@@ -55,8 +55,8 @@ export default function SignupPage() {
         </select>
         <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required style={inputStyle} />
         <input type="password" placeholder="Password (min 6 chars)" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} style={inputStyle} />
-        {error && <p style={{ color: "#c0392b", fontSize: 13 }}>{error}</p>}
-        {info && <p style={{ color: "#1e7e34", fontSize: 13 }}>{info}</p>}
+        {error && <p style={{ color: "var(--return-fg)", fontSize: 13 }}>{error}</p>}
+        {info && <p style={{ color: "var(--signed-fg)", fontSize: 13 }}>{info}</p>}
         <button type="submit" disabled={busy} style={buttonStyle}>
           {busy ? "Creating…" : "Create account"}
         </button>
@@ -70,15 +70,17 @@ export default function SignupPage() {
 
 const inputStyle: React.CSSProperties = {
   padding: "10px 12px",
-  border: "1px solid #ccc",
+  border: "1px solid var(--line-strong)",
   borderRadius: 6,
   fontSize: 14,
+  background: "var(--surface)",
+  color: "var(--ink)",
 };
 const buttonStyle: React.CSSProperties = {
   padding: "10px 12px",
   border: "none",
   borderRadius: 6,
-  background: "#1a1a1a",
+  background: "var(--primary)",
   color: "#fff",
   fontSize: 14,
   cursor: "pointer",
