@@ -20,6 +20,18 @@
       "kind": "text"
     },
     {
+      "key": "distributor",
+      "label": "Distributor",
+      "group": "identification",
+      "kind": "text"
+    },
+    {
+      "key": "certifications",
+      "label": "Certifications",
+      "group": "identification",
+      "kind": "text"
+    },
+    {
       "key": "stations",
       "label": "Number of Stations",
       "group": "capacity",
@@ -76,7 +88,7 @@
     },
     {
       "key": "hmi",
-      "label": "HMI System",
+      "label": "HMI and Control System",
       "group": "controls",
       "kind": "text"
     },
@@ -89,7 +101,7 @@
     {
       "key": "lubrication",
       "label": "Lubrication System",
-      "group": "safety",
+      "group": "maintenance",
       "kind": "text"
     },
     {
@@ -130,7 +142,7 @@
     },
     {
       "key": "dimensions_LxWxH_mm",
-      "label": "Dimensions (L x W x H)",
+      "label": "Dimensions (L×W×H)",
       "group": "dimensions",
       "kind": "text",
       "unit": "mm"
@@ -141,62 +153,76 @@
       "group": "dimensions",
       "kind": "number",
       "unit": "kg"
-    },
-    {
-      "key": "certifications",
-      "label": "Certifications",
-      "group": "certifications",
-      "kind": "text"
     }
   ],
   "gap_questions": [
     {
-      "key": "site_electrical_supply",
-      "label": "Site Electrical Supply Configuration",
+      "key": "electrical_supply_provision",
+      "label": "Is 3-phase 380–415 V, 50/60 Hz power available at the installation location?",
       "group": "utilities",
       "kind": "select",
       "options": [
-        "220 V, 3Phase",
-        "380 V, 3Phase",
-        "400 V, 3Phase",
-        "415 V, 3Phase",
-        "440 V, 3Phase"
+        "Yes",
+        "No",
+        "To be confirmed"
       ],
       "consumedBy": [
-        "urs",
         "iq"
       ],
-      "help": "Select the available site voltage matching the equipment specification"
+      "help": "Confirm site utility match with equipment requirement."
     },
     {
-      "key": "compressed_air_quality",
-      "label": "Compressed Air Quality Standard",
+      "key": "compressed_air_supply",
+      "label": "Compressed air supply (pressure, flow, quality)",
       "group": "utilities",
       "kind": "text",
-      "placeholder": "e.g. ISO 8573-1 Class 2",
+      "unit": "bar, L/min, ISO 8573-1 class",
+      "placeholder": "e.g. 6 bar, 200 L/min, Class 1",
       "consumedBy": [
-        "urs",
         "iq"
       ],
-      "help": "Specify the required air quality for product contact areas"
+      "help": "Required even if not listed in spec if accessories (e.g. AWC) need it."
     },
     {
-      "key": "exhaust_connection_diameter",
-      "label": "Exhaust Connection Diameter",
+      "key": "exhaust_system_connection",
+      "label": "Exhaust/dust extraction system connection details",
       "group": "utilities",
       "kind": "text",
-      "placeholder": "e.g. 150 mm",
+      "placeholder": "e.g. 150 mm duct, 1200 m³/h, static pressure 200 Pa",
+      "consumedBy": [
+        "iq"
+      ],
+      "help": "Interface to facility dust collection system."
+    },
+    {
+      "key": "product_contact_material_spec",
+      "label": "Acceptable material of construction for product contact parts per site policy",
+      "group": "materials",
+      "kind": "text",
+      "placeholder": "e.g. 316L stainless steel, non-reactive coatings",
       "consumedBy": [
         "urs",
         "iq"
       ],
-      "help": "Diameter of exhaust duct connection required at site"
+      "help": "Verify compliance with internal material standards."
+    },
+    {
+      "key": "tooling_material",
+      "label": "Material of tooling (e.g. hardened steel, coated)",
+      "group": "materials",
+      "kind": "text",
+      "placeholder": "e.g. 1.2080 tool steel with TiN coating",
+      "consumedBy": [
+        "urs",
+        "pq"
+      ]
     },
     {
       "key": "product_name",
-      "label": "Product Name",
-      "group": "materials",
+      "label": "Product name and dosage form",
+      "group": "pq_recipe",
       "kind": "text",
+      "placeholder": "e.g. Acetaminophen 500 mg immediate release tablet",
       "consumedBy": [
         "urs",
         "pq"
@@ -204,172 +230,157 @@
     },
     {
       "key": "batch_size_kg",
-      "label": "Typical Batch Size",
-      "group": "materials",
+      "label": "Batch size",
+      "group": "pq_recipe",
       "kind": "text",
-      "placeholder": "e.g. 20 kg",
+      "unit": "kg",
+      "placeholder": "e.g. 25 kg",
       "consumedBy": [
-        "urs",
-        "pq"
-      ]
-    },
-    {
-      "key": "tablet_formula",
-      "label": "Tablet Formula Composition",
-      "group": "materials",
-      "kind": "textarea",
-      "consumedBy": [
-        "urs",
         "pq"
       ]
     },
     {
       "key": "target_weight_mg",
-      "label": "Target Tablet Weight",
+      "label": "Target tablet weight",
       "group": "pq_recipe",
       "kind": "text",
-      "placeholder": "e.g. 300 mg",
+      "unit": "mg",
+      "placeholder": "e.g. 500",
       "consumedBy": [
-        "urs",
         "oq",
         "pq"
       ]
     },
     {
-      "key": "weight_uniformity_acceptance",
-      "label": "Weight Uniformity Acceptance Criteria",
-      "group": "acceptance",
-      "kind": "text",
-      "placeholder": "e.g. USP <905>",
-      "consumedBy": [
-        "urs",
-        "pq"
-      ],
-      "help": "Specify pharmacopoeial or internal acceptance criteria"
-    },
-    {
-      "key": "hardness_target_N",
-      "label": "Target Tablet Hardness",
+      "key": "target_thickness_mm",
+      "label": "Target tablet thickness",
       "group": "pq_recipe",
       "kind": "text",
-      "placeholder": "e.g. 100 N",
+      "unit": "mm",
+      "placeholder": "e.g. 4.2",
       "consumedBy": [
-        "urs",
+        "oq",
         "pq"
       ]
     },
     {
-      "key": "friability_acceptance",
-      "label": "Friability Acceptance Criteria",
-      "group": "acceptance",
+      "key": "compression_force_kN",
+      "label": "Main and pre-compression force settings",
+      "group": "pq_recipe",
       "kind": "text",
-      "placeholder": "e.g. ≤1.0%",
+      "unit": "kN",
+      "placeholder": "e.g. pre: 8 kN, main: 60 kN",
       "consumedBy": [
-        "urs",
+        "oq",
         "pq"
       ]
     },
     {
-      "key": "disintegration_time_acceptance",
-      "label": "Disintegration Time Acceptance",
-      "group": "acceptance",
+      "key": "turret_speed_rpm",
+      "label": "Turret speed",
+      "group": "pq_recipe",
       "kind": "text",
-      "placeholder": "e.g. ≤15 min",
+      "unit": "rpm",
+      "placeholder": "e.g. 45",
       "consumedBy": [
-        "urs",
+        "oq",
         "pq"
       ]
     },
     {
-      "key": "production_environment",
-      "label": "Production Environment Classification",
+      "key": "usability_criteria",
+      "label": "Acceptance criteria for tablet quality (appearance, friability, hardness, disintegration, assay, content uniformity)",
+      "group": "acceptance",
+      "kind": "textarea",
+      "placeholder": "e.g. Friability < 1%, hardness 100–150 N, disintegration < 15 min, assay 95–105%",
+      "consumedBy": [
+        "pq"
+      ],
+      "help": "Reference USP monograph or internal specification."
+    },
+    {
+      "key": "environment_classification",
+      "label": "Facility room classification",
       "group": "environment",
       "kind": "select",
       "options": [
         "ISO 8",
         "ISO 7",
-        "ISO 5"
+        "ISO 5",
+        "Non-classified"
       ],
       "consumedBy": [
-        "urs",
-        "iq"
+        "iq",
+        "pq"
       ],
-      "help": "GMP cleanroom classification where equipment will be installed"
+      "help": "GMP environmental classification of installation location."
     },
     {
-      "key": "preventive_maintenance_sop",
-      "label": "Preventive Maintenance SOP Number",
+      "key": "gmp_sop_installation",
+      "label": "Applicable installation SOP",
       "group": "sops",
       "kind": "text",
-      "placeholder": "e.g. SOP-PM-001",
+      "placeholder": "e.g. SOP-1023",
       "consumedBy": [
-        "urs",
         "iq"
       ]
     },
     {
-      "key": "operation_sop",
-      "label": "Operation SOP Number",
+      "key": "gmp_sop_operation",
+      "label": "Applicable operation and cleaning SOP",
       "group": "sops",
       "kind": "text",
-      "placeholder": "e.g. SOP-OP-005",
+      "placeholder": "e.g. SOP-1024, SOP-1025",
       "consumedBy": [
-        "urs",
-        "oq"
-      ]
-    },
-    {
-      "key": "cleaning_sop",
-      "label": "Cleaning SOP Number",
-      "group": "sops",
-      "kind": "text",
-      "placeholder": "e.g. SOP-CLN-003",
-      "consumedBy": [
-        "urs",
         "oq",
         "pq"
       ]
     }
   ],
   "iq_items": [
-    "Verify correct manufacturer, model, and serial number against delivery note and purchase order",
-    "Confirm physical installation location and clearances per facility layout",
-    "Verify electrical supply matches specified voltage and phase requirements",
-    "Inspect compressed air connection for correct pressure and quality (with filter/dryer if required)",
-    "Verify exhaust system connection (ducting, vacuum capacity, dust collector if installed)",
-    "Confirm installation of dust containment system (Dust Collector and deduster interface)",
-    "Check lubrication system installation and oil distribution pump functionality",
-    "Verify HMI (Pro-face Panel PC) is installed and powered",
-    "Inspect product contact parts for material (SUS304) and surface finish",
-    "Confirm safety devices are installed (Upper and Lower Tight Sensing Devices)",
-    "Verify CE Mark certification documentation is available on-site",
-    "Confirm dimensions and weight are accommodated in the designated space",
-    "Review and file all manuals, drawings, and certificates (electrical, mechanical, CE)"
+    "Verify correct model (GRC-18) and serial number against delivery note and purchase order",
+    "Confirm manufacturer (Sejong Pharmatech) and distributor (Key International, Inc.) documentation",
+    "Inspect for physical damage during transit",
+    "Verify presence and condition of all product contact parts",
+    "Verify installation location meets required space and access per dimensions (1100 × 950 × 1850 mm)",
+    "Confirm electrical supply matches 3-phase 380–415 V, 50/60 Hz requirement",
+    "Verify compressed air supply (if used for AWC or tooling purge) meets required pressure, flow, and quality",
+    "Verify connection to facility exhaust/dust extraction system is installed per design",
+    "Confirm centralized lubrication system is filled and functional",
+    "Verify interlocked guards, emergency stop, and motor overload protection are installed and wired",
+    "Check HMI and PLC are powered and boot correctly",
+    "Verify CE and cGMP design certification documentation is available",
+    "Confirm material of construction for product contact parts meets site requirements (e.g. 316L SS)",
+    "Verify tooling (D/Euro-D) is received and compatible",
+    "Review and file all manuals (operation, maintenance, electrical, P&ID if applicable)"
   ],
   "oq_items": [
-    "Verify HMI boots up and displays main interface without errors",
-    "Test emergency stop functionality under normal and simulated fault conditions",
-    "Verify pre-compression and main compression force calibration (range: 0 to 58.8 kN)",
-    "Test automatic weight control system with simulated weight deviation",
-    "Verify tablet weight adjustment function via HMI",
-    "Challenge upper and lower tight sensing devices to confirm machine stops on over-compression",
-    "Test lubrication system cycle and verify oil distribution to all stations",
-    "Verify operation across variable speed range (min to max rpm)",
-    "Confirm compressed air consumption does not exceed 6 kg/cm² during operation",
-    "Test exhaust vacuum performance (1800 L/min) with dust collector connected",
-    "Verify tooling (DB BB) installation and removal procedure",
-    "Perform functional test at 30%, 60%, and 100% of maximum output (132,000 tph)"
+    "Verify HMI displays correct machine status and alarms",
+    "Test emergency stop function at all stations",
+    "Verify interlocked guards stop turret rotation when opened",
+    "Verify motor overload protection trips under simulated overload",
+    "Test PLC recipe storage and recall function",
+    "Verify batch reporting function generates correct data",
+    "Challenge pre-compression force adjustment across range (e.g. 2–10 kN)",
+    "Challenge main compression force adjustment across range (e.g. 10–80 kN)",
+    "Verify fill depth adjustment mechanism operates smoothly across range (0–18 mm)",
+    "Test turret speed control across operating range (e.g. 10–60 rpm)",
+    "Verify automatic weight control (if installed) adjusts fill depth in response to weight deviation",
+    "Test centralized lubrication system cycle and alarm functions",
+    "Verify dust extraction ports achieve required airflow (if measurable)",
+    "Perform functional test at 30%, 75%, and 100% of max output (95,400 tph) for stability"
   ],
   "pq_items": [
-    "Run three consecutive batches of the target product under defined process parameters",
-    "Monitor and record tablet weight uniformity; verify compliance with USP <905> or internal specification",
-    "Measure tablet hardness and verify consistency across batches",
-    "Assess friability and confirm results meet acceptance criteria (e.g. ≤1.0%)",
-    "Perform disintegration time testing and verify against specification",
-    "Verify automatic weight control system maintains target weight (e.g. 300 mg) within ±5%",
-    "Confirm batch-to-batch repeatability of critical quality attributes",
-    "Validate cleaning procedure per SOP and perform swab testing for residue",
-    "Document all process parameters (speed, compression forces, fill depth) for each batch",
-    "Verify data integrity and electronic records from HMI (Pro-face Panel PC) are complete and secure"
+    "Run three consecutive batches of the target product at defined batch size",
+    "Monitor and record tablet weight uniformity (target: 500 mg ±5%)",
+    "Measure tablet thickness consistency",
+    "Assess tablet hardness across batch",
+    "Evaluate friability (<1% loss)",
+    "Confirm disintegration time meets specification",
+    "Perform content uniformity testing per USP",
+    "Verify assay results within 95–105% of label claim",
+    "Monitor machine performance (downtime, rejection rate, output rate)",
+    "Verify cleaning procedure effectiveness (residue limits, visual cleanliness)",
+    "Confirm batch report accuracy and completeness (from HMI/PLC)"
   ]
 }
