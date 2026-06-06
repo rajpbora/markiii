@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { getSpec, lockSpec, appendAudit } from "@/lib/db/queries";
+import { getSpec, lockSpec, appendAudit, getQualificationProfile } from "@/lib/db/queries";
 import {
   validateEquipmentSpec,
   deriveFieldStatus,
+  EQUIPMENT_SPEC_FIELDS,
   type SpecFieldStatusMap,
 } from "@/lib/schemas/equipmentSpec";
 import type { Signer } from "@/lib/workflow/stateMachine";
@@ -51,8 +52,15 @@ export async function POST(req: Request) {
   }
 
   // Normalize the edited spec; fall back to deriving status if the client omitted it.
-  const payload = validateEquipmentSpec({ spec: rawSpec, source_refs: existing.source_refs });
-  const status = fieldStatus ?? deriveFieldStatus(payload);
+  // Validate against the run's per-equipment profile fields — NOT the tablet-press
+  // defaults — or non-default spec fields get whitelisted away and the locked spec is wiped.
+  const profile = await getQualificationProfile(runId);
+  const specFields = profile?.spec_fields?.length ? profile.spec_fields : EQUIPMENT_SPEC_FIELDS;
+  const payload = validateEquipmentSpec(
+    { spec: rawSpec, source_refs: existing.source_refs },
+    specFields,
+  );
+  const status = fieldStatus ?? deriveFieldStatus(payload, specFields);
 
   await lockSpec(runId, payload.spec, status, signer);
   await appendAudit(runId, {

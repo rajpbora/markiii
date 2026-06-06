@@ -25,6 +25,7 @@ export default async function V2GapsPage({
   return (
     <V2WizardShell
       currentStep={3}
+      runId={data.runId}
       equipmentContext={
         <>
           Qualifying{" "}

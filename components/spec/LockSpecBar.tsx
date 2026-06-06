@@ -1,9 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Lock, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+
+interface OrgUser {
+  id: string;
+  full_name: string;
+  role: string;
+}
 
 // The SME gate's commit action (golden rule #2). Locking makes the spec the
 // single source of truth and is the precondition for ALL downstream generation.
@@ -14,16 +19,47 @@ export function LockSpecBar({
   lockedBy,
   busy,
   unknownCount,
+  savingDraft,
+  savedNote,
+  onSaveDraft,
   onLock,
 }: {
   locked: boolean;
   lockedBy: string | null;
   busy: boolean;
   unknownCount: number;
+  savingDraft?: boolean;
+  savedNote?: string | null;
+  onSaveDraft?: () => void;
   onLock: (signer: { name: string; role: string }) => void;
 }) {
-  const [name, setName] = useState("");
-  const [role, setRole] = useState("Validation Engineer");
+  // Reuse the org roster (same source as the reviewer picker) so the signer is
+  // chosen from existing members rather than free-typed.
+  const [users, setUsers] = useState<OrgUser[]>([]);
+  const [signerId, setSignerId] = useState("");
+
+  useEffect(() => {
+    if (locked) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/users");
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ?? "Failed to load members");
+        if (cancelled) return;
+        const roster = (data.users ?? []) as OrgUser[];
+        setUsers(roster);
+        if (roster.length) setSignerId((prev) => prev || roster[0].id);
+      } catch {
+        // Non-fatal: the lock bar still renders; the picker is just empty.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [locked]);
+
+  const signer = users.find((u) => u.id === signerId) ?? null;
 
   if (locked) {
     return (
@@ -59,29 +95,33 @@ export function LockSpecBar({
 
       <div className="mt-4 flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1">
-          <span className="ui-micro text-ink-muted">Signer name</span>
-          <Input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. A. Rivera"
-            className="w-[200px]"
-          />
+          <span className="ui-micro text-ink-muted">Signer</span>
+          <select
+            value={signerId}
+            onChange={(e) => setSignerId(e.target.value)}
+            className="h-9 w-[260px] rounded-sm border border-line-strong bg-surface px-2 text-[13.5px] text-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-primary/30"
+          >
+            {users.length === 0 && <option value="">No members available</option>}
+            {users.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.full_name} — {u.role}
+              </option>
+            ))}
+          </select>
         </label>
-        <label className="flex flex-col gap-1">
-          <span className="ui-micro text-ink-muted">Role</span>
-          <Input
-            value={role}
-            onChange={(e) => setRole(e.target.value)}
-            className="w-[200px]"
-          />
-        </label>
+        {onSaveDraft && (
+          <Button variant="secondary" onClick={onSaveDraft} disabled={busy || savingDraft}>
+            {savingDraft ? "Saving…" : "Save draft"}
+          </Button>
+        )}
         <Button
-          onClick={() => onLock({ name: name.trim(), role: role.trim() })}
-          disabled={busy || !name.trim()}
+          onClick={() => signer && onLock({ name: signer.full_name, role: signer.role })}
+          disabled={busy || savingDraft || !signer}
         >
           <Lock aria-hidden />
           {busy ? "Locking…" : "Lock specs"}
         </Button>
+        {savedNote && <span className="ui-label text-ink-muted">{savedNote}</span>}
       </div>
     </div>
   );

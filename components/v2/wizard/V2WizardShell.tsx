@@ -3,22 +3,55 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { V2TopBar } from "@/components/v2/shell/V2TopBar";
 import { V2UserMenu } from "@/components/v2/shell/V2UserMenu";
+import { V2_WIZARD_PATHS } from "@/lib/v2/wizard-paths";
 
 const STEPS = [
-  { n: 1, label: "Equipment intake", href: "/intake" },
-  { n: 2, label: "Verify spec", href: "/verify" },
-  { n: 3, label: "Gaps", href: "/gaps" },
-  { n: 4, label: "Workspace", href: "/workspace" },
+  { n: 1, label: "Equipment intake" },
+  { n: 2, label: "Verify spec" },
+  { n: 3, label: "Gaps" },
+  { n: 4, label: "Workspace" },
 ] as const;
+
+function stepHref(step: (typeof STEPS)[number]["n"], runId?: string): string {
+  if (!runId) {
+    switch (step) {
+      case 1:
+        return V2_WIZARD_PATHS.intake;
+      case 2:
+        return "/verify";
+      case 3:
+        return "/gaps";
+      case 4:
+        return "/workspace";
+      default:
+        return V2_WIZARD_PATHS.intake;
+    }
+  }
+  switch (step) {
+    case 1:
+      return V2_WIZARD_PATHS.intake;
+    case 2:
+      return V2_WIZARD_PATHS.verify(runId);
+    case 3:
+      return V2_WIZARD_PATHS.gaps(runId);
+    case 4:
+      return V2_WIZARD_PATHS.workspace(runId);
+    default:
+      return V2_WIZARD_PATHS.intake;
+  }
+}
 
 export function V2WizardShell({
   currentStep,
   children,
   equipmentContext,
+  runId,
 }: {
   currentStep: 1 | 2 | 3 | 4;
   children: ReactNode;
   equipmentContext?: ReactNode;
+  /** When set, wizard step links preserve the active run. */
+  runId?: string;
 }) {
   return (
     <div className="flex min-h-screen flex-col bg-bg-app">
@@ -41,7 +74,7 @@ export function V2WizardShell({
             return (
               <div key={step.n} className="flex min-w-0 flex-1 items-center gap-2">
                 <Link
-                  href={step.href}
+                  href={stepHref(step.n, runId)}
                   className={cn(
                     "flex min-w-0 flex-1 items-center gap-2 rounded-sm px-1 py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
                     active && "text-primary",

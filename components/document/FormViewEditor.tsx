@@ -22,6 +22,7 @@ import { VsrView } from "./VsrView";
 import { Citation } from "./Citation";
 import { CompliancePanel } from "./CompliancePanel";
 import type { ComplianceReview } from "@/lib/schemas/compliance";
+import { documentLayoutClass } from "@/lib/document/layout";
 
 // The form-view editor (CLAUDE.md golden rule #11, design-guidelines §7.3 / §5). Renders
 // the active document AS the document on --paper, with each field's affordance driven by
@@ -84,7 +85,9 @@ export function FormViewEditor(props: FormViewEditorProps) {
     fieldEditability.find((e) => e.path === path)?.class;
 
   return (
-    <article className="qf-fade-in w-full max-w-[760px] rounded-xs border border-hairline bg-paper p-10 shadow-doc sm:px-14">
+    <article
+      className={`qf-fade-in w-full rounded-xs border border-hairline bg-paper p-10 shadow-doc sm:px-14 ${documentLayoutClass(content)}`}
+    >
       <header>
         <div className="flex items-center justify-between">
           <span className="ui-micro text-ink-muted">
@@ -308,10 +311,10 @@ function ProtocolBody({
 }
 
 const EXEC_COLS: { key: string; label: string; w: string }[] = [
-  { key: "actual_result", label: "Actual result", w: "min-w-[88px]" },
-  { key: "pass_fail", label: "P / F", w: "min-w-[44px]" },
-  { key: "performed_by", label: "By", w: "min-w-[72px]" },
-  { key: "date", label: "Date", w: "min-w-[72px]" },
+  { key: "actual_result", label: "Actual result", w: "min-w-[140px]" },
+  { key: "pass_fail", label: "P / F", w: "min-w-[56px]" },
+  { key: "performed_by", label: "By", w: "min-w-[100px]" },
+  { key: "date", label: "Date", w: "min-w-[100px]" },
 ];
 
 function EditableTestTable({
@@ -324,12 +327,18 @@ function EditableTestTable({
 } & Pick<FormViewEditorProps, "edits" | "onEditChange" | "onEditCommit">) {
   return (
     <div className="overflow-x-auto rounded-sm border border-hairline">
-      <table className="w-full border-collapse text-left text-[12.5px]">
+      <table className="w-full min-w-[1100px] border-collapse text-left text-[12.5px]">
         <thead>
           <tr className="border-b border-line-strong bg-bg-app">
-            <th className="px-2 py-2 font-mono text-[11px] font-medium text-ink-muted">ID</th>
-            <th className="px-2 py-2 font-medium text-ink-secondary">Test step</th>
-            <th className="px-2 py-2 font-medium text-ink-secondary">Acceptance</th>
+            <th className="w-[72px] px-2 py-2 font-mono text-[11px] font-medium text-ink-muted">
+              ID
+            </th>
+            <th className="min-w-[200px] px-2 py-2 font-medium text-ink-secondary">
+              Test step
+            </th>
+            <th className="min-w-[180px] px-2 py-2 font-medium text-ink-secondary">
+              Acceptance
+            </th>
             {EXEC_COLS.map((c) => (
               <th key={c.key} className="px-2 py-2 font-medium text-ink-muted">
                 {c.label}

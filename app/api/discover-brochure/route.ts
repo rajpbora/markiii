@@ -8,7 +8,8 @@ import { deriveFieldStatus } from "@/lib/schemas/equipmentSpec";
 // from disk on fallback).
 export const runtime = "nodejs";
 // Live web_search + extraction can run for a while; give it room.
-export const maxDuration = 120;
+// ensureProfile (~90s) + uploaded-text extraction (~55s) can exceed 120s on cold runs.
+export const maxDuration = 300;
 
 /**
  * POST { runId } — discover the datasheet and extract the EquipmentSpec, then

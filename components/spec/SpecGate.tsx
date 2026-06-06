@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,8 @@ import {
 import { SpecFieldRow } from "./SpecFieldRow";
 import { DisambiguationCard } from "./DisambiguationCard";
 import { LockSpecBar } from "./LockSpecBar";
+
+const AUTOSAVE_MS = 800;
 
 interface InitialSpec {
   spec: EquipmentSpec;
@@ -71,8 +73,17 @@ export function SpecGate({
   const [discovering, setDiscovering] = useState(!initial);
   const [resolving, setResolving] = useState(false);
   const [locking, setLocking] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [savedNote, setSavedNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sourceNote, setSourceNote] = useState<string | null>(null);
+
+  const dirtyRef = useRef(false);
+  const saveInFlightRef = useRef(false);
+  const specRef = useRef(spec);
+  const fieldStatusRef = useRef(fieldStatus);
+  specRef.current = spec;
+  fieldStatusRef.current = fieldStatus;
 
   // Kick off discovery on mount when no draft exists yet.
   useEffect(() => {
@@ -86,11 +97,14 @@ export function SpecGate({
           typeof window !== "undefined"
             ? window.sessionStorage.getItem(`qf-brochure-text-${runId}`) ?? undefined
             : undefined;
+        const controller = new AbortController();
+        const abortTimer = setTimeout(() => controller.abort(), 4 * 60 * 1000);
         const res = await fetch("/api/discover-brochure", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ runId, uploadedText }),
-        });
+          signal: controller.signal,
+        }).finally(() => clearTimeout(abortTimer));
         const data = await res.json();
         if (cancelled) return;
         if (!res.ok) {
@@ -173,14 +187,98 @@ export function SpecGate({
     [specFields],
   );
 
+  const saveDraft = useCallback(
+    async (opts?: { keepalive?: boolean; force?: boolean }) => {
+      if (locked || discovering) return true;
+      if (!opts?.force && !dirtyRef.current) return true;
+      if (saveInFlightRef.current) return false;
+
+      saveInFlightRef.current = true;
+      setSavingDraft(true);
+      setError(null);
+      try {
+        const res = await fetch("/api/save-spec-draft", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            runId,
+            spec: specRef.current,
+            fieldStatus: fieldStatusRef.current,
+          }),
+          keepalive: opts?.keepalive,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setError((data as { error?: string }).error ?? "Save failed");
+          return false;
+        }
+        dirtyRef.current = false;
+        setSavedNote("Saved.");
+        return true;
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Save failed");
+        return false;
+      } finally {
+        saveInFlightRef.current = false;
+        setSavingDraft(false);
+      }
+    },
+    [runId, locked, discovering],
+  );
+
+  useEffect(() => {
+    if (locked || discovering || !dirtyRef.current) return;
+    const t = setTimeout(() => {
+      void saveDraft();
+    }, AUTOSAVE_MS);
+    return () => clearTimeout(t);
+  }, [spec, fieldStatus, locked, discovering, saveDraft]);
+
+  useEffect(() => {
+    if (locked) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      if (dirtyRef.current || saveInFlightRef.current) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [locked]);
+
+  useEffect(() => {
+    return () => {
+      if (dirtyRef.current && !locked) {
+        void fetch("/api/save-spec-draft", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            runId,
+            spec: specRef.current,
+            fieldStatus: fieldStatusRef.current,
+          }),
+          keepalive: true,
+        });
+      }
+    };
+  }, [runId, locked]);
+
   function onChange(key: SpecFieldKey, v: string) {
     setSpec((s) => ({ ...s, [key]: v }));
     setFieldStatus((fs) => ({ ...fs, [key]: "edited" }));
+    dirtyRef.current = true;
+    setSavedNote(null);
   }
 
   function onStatus(key: SpecFieldKey, s: SpecFieldStatus) {
     setFieldStatus((fs) => ({ ...fs, [key]: s }));
     if (s === "unknown") setSpec((sp) => ({ ...sp, [key]: null }));
+    dirtyRef.current = true;
+    setSavedNote(null);
+  }
+
+  async function onSaveDraft() {
+    await saveDraft({ force: true });
   }
 
   async function resolveDisambiguation(model: string) {
@@ -312,6 +410,9 @@ export function SpecGate({
         lockedBy={lockedBy}
         busy={locking}
         unknownCount={unknownCount}
+        savingDraft={savingDraft}
+        savedNote={savedNote}
+        onSaveDraft={locked ? undefined : onSaveDraft}
         onLock={lock}
       />
 
