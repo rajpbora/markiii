@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { V2IntakeStep } from "@/components/v2/wizard/V2IntakeStep";
 
 export const metadata = {
-  title: "Equipment intake — QualForge v2",
+  title: "Equipment intake — QualForge",
 };
 
 export default function V2IntakePage() {

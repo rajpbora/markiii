@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Gap elicitation — QualForge v2",
+  title: "Gap elicitation — QualForge",
 };
 
 export default async function V2GapsPage({

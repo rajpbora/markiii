@@ -30,9 +30,6 @@ export function V2TopBar({
           <ShieldCheck className="size-3.5" strokeWidth={2} />
         </span>
         <span className="text-[15px] font-bold tracking-tight text-ink">QualForge</span>
-        <span className="mono-id rounded-sm bg-primary-tint px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-          v2
-        </span>
       </Link>
       {equipmentContext && (
         <span className="border-l border-hairline pl-4 text-[13px] text-ink-secondary">

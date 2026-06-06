@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Workspace — QualForge v2",
+  title: "Workspace — QualForge",
 };
 
 export default async function V2WorkspacePage({

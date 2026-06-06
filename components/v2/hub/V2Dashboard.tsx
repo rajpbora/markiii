@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import { Plus, Search } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Plus, RefreshCw, Search } from "lucide-react";
 import { V2AppShell } from "@/components/v2/shell/V2AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,6 +36,8 @@ export function V2Dashboard({
   projects: V2EquipmentProject[];
   awaitingCount?: number;
 }) {
+  const router = useRouter();
+  const [isRefreshing, startRefresh] = useTransition();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("All");
 
@@ -119,6 +122,20 @@ export function V2Dashboard({
               {f}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => startRefresh(() => router.refresh())}
+            disabled={isRefreshing}
+            className="ml-auto inline-flex items-center gap-2 rounded-sm border border-hairline bg-surface px-3 py-1.5 text-[12.5px] font-semibold text-ink-secondary transition-colors hover:bg-bg-app focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-60"
+            aria-label="Refresh equipment feed"
+          >
+            <RefreshCw
+              className={cn("size-4", isRefreshing && "animate-spin")}
+              strokeWidth={1.8}
+              aria-hidden
+            />
+            Refresh
+          </button>
         </div>
 
         <div className="grid grid-cols-1 gap-[18px] md:grid-cols-2 xl:grid-cols-3">

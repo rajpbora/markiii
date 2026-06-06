@@ -13,7 +13,7 @@ export function V2AuthShell({
     <div className="flex min-h-screen items-center justify-center overflow-auto bg-bg-app px-4 py-10">
       <div className="flex w-full max-w-[420px] flex-col items-center">
         <Link
-          href="/screens"
+          href="/dashboard"
           className="mb-[22px] flex items-center gap-2.5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         >
           <span
@@ -23,9 +23,6 @@ export function V2AuthShell({
             <ShieldCheck className="size-[17px]" strokeWidth={2} />
           </span>
           <span className="text-[20px] font-bold tracking-tight text-ink">QualForge</span>
-          <span className="mono-id rounded-sm bg-primary-tint px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-            v2
-          </span>
         </Link>
 
         <div

@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Verify spec — QualForge v2",
+  title: "Verify spec — QualForge",
 };
 
 export default async function V2VerifyPage({

@@ -38,12 +38,6 @@ export function V2Nav() {
       >
         Profile
       </Link>
-      <Link
-        href="/screens"
-        className="rounded-sm px-3 py-1.5 text-[13px] font-medium text-ink-muted hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-      >
-        All screens
-      </Link>
     </nav>
   );
 }
