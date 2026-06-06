@@ -98,8 +98,25 @@ export async function signOpenDocument(page: Page, me: E2EUser, runId: string) {
   await ensureOnWorkspace(page, runId);
 }
 
+/** Wait until /api/generate-run has persisted the full Core-6 set. */
+export async function waitForGenerationComplete(page: Page, runId: string) {
+  await expect
+    .poll(
+      async () => {
+        const res = await page.request.get(`/api/run-state?runId=${encodeURIComponent(runId)}`);
+        if (!res.ok()) return false;
+        const data = await res.json();
+        return data.complete === true;
+      },
+      { timeout: 15 * 60 * 1000 },
+    )
+    .toBe(true);
+}
+
 /** Sign each Core-6 document as it unlocks (URS → … → VSR). */
 export async function signAllCoreDocuments(page: Page, me: E2EUser, runId: string) {
+  await waitForGenerationComplete(page, runId);
+
   for (let i = 0; i < SIGN_ROUNDS; i++) {
     await ensureOnWorkspace(page, runId);
     await focusDocAwaitingSign(page);

@@ -32,7 +32,7 @@ export function V2WorkspaceStateShell({
   children: ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen flex-col bg-bg-app">
+    <div className="flex h-dvh flex-col overflow-hidden bg-bg-app">
       <V2TopBar
         equipmentContext={
           <>
@@ -58,7 +58,7 @@ export function V2WorkspaceStateShell({
         }
       />
 
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 overflow-hidden">
         <WorkflowRail
           documents={documents}
           additionalRequired={additionalRequired}
@@ -71,7 +71,7 @@ export function V2WorkspaceStateShell({
           <div className="w-full max-w-[760px]">{children}</div>
         </main>
 
-        <aside className="hidden w-[var(--audit-w)] shrink-0 overflow-auto border-l border-hairline bg-surface px-4 py-5 lg:block">
+        <aside className="hidden w-[var(--audit-w)] shrink-0 min-h-0 overflow-y-auto border-l border-hairline bg-surface px-4 py-5 lg:block">
           <div className="ui-micro text-ink-muted">Activity</div>
           <div className="mt-3">
             <AuditFeed items={audit} />

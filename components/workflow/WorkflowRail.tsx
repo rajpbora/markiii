@@ -81,7 +81,7 @@ export function WorkflowRail({
           }));
 
   return (
-    <aside className="w-[var(--rail-w)] shrink-0 overflow-auto border-r border-hairline bg-surface px-3 py-4">
+    <aside className="w-[var(--rail-w)] shrink-0 min-h-0 overflow-y-auto border-r border-hairline bg-surface px-3 py-4">
       <div className="ui-micro px-2 text-ink-muted">Qualification workflow</div>
       <div className="mt-2 flex flex-col gap-1">
         {core.map((doc, i) => (
