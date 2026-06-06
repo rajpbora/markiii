@@ -57,6 +57,16 @@ export async function loadFixture(): Promise<SpecPayload> {
   return validateEquipmentSpec(JSON.parse(raw));
 }
 
+// Shared across every extraction path: the #1 failure mode is a datasheet whose spec
+// table lists several model variants as COLUMNS, from which the model grabs values
+// inconsistently (one field from the 15S column, another from the 22S column). This rule
+// forces single-column consistency and routes genuine ambiguity to the disambiguation gate.
+const MULTI_VARIANT_RULE = `CRITICAL — model variants: datasheets often present SEVERAL models as COLUMNS in ONE spec table (e.g. "GRC-15S | GRC-18S | GRC-22S"). NEVER mix values across columns — every field you emit MUST come from the SAME single model column.
+- If a target model is given and matches one column header, take every value from THAT column only; do NOT ask a disambiguation question.
+- If NO model is given, OR the given value is a SERIES/family name shared by multiple columns (e.g. it ends in "series" or is a prefix of several headers), treat it as ambiguous: populate "disambiguation" with the question "This datasheet lists several models — which one did you receive?" and options = the EXACT column headers (e.g. ["GRC-15S","GRC-18S","GRC-22S"]).
+- If you still proceed without asking, you MUST pick the SINGLE most-capable (highest-capacity) column and take EVERY value from that ONE column — never a blend.
+- Set the spec "model" field to the exact column you used, and note that column in each source_ref's page (e.g. "p.5 · GRC-18S column") for provenance.`;
+
 const LIVE_SYSTEM = `You are a regulatory equipment-qualification assistant. Find the public manufacturer datasheet for the described equipment and extract its specifications.
 
 Rules:
@@ -65,7 +75,9 @@ Rules:
 - Extract values ONLY from the datasheet. NEVER guess or fabricate a spec. Omit any field the datasheet does not state.
 - Record a source_ref (field, brochure_url, page) for every field you fill.
 - If the specific model/config is ambiguous (e.g. which variant, capacity, or configuration), DO NOT pick one — instead populate the "disambiguation" field with one targeted question and the candidate options.
-- When you have searched and read the datasheet, call the extract_spec tool exactly once with your findings.`;
+- When you have searched and read the datasheet, call the extract_spec tool exactly once with your findings.
+
+${MULTI_VARIANT_RULE}`;
 
 // Extraction from an UPLOADED datasheet (no web search): the model reads only the
 // supplied text and fills the same EquipmentSpec schema, citing page/section.
@@ -76,7 +88,9 @@ Rules:
 - Extract values ONLY when the text states them. NEVER guess or fabricate a spec. Omit any field the text does not state.
 - For every field you fill, record a source_ref citing the page or section it came from (use the document name/URL if present, otherwise "uploaded brochure").
 - If the specific model/config is ambiguous from the text, populate "disambiguation" with one targeted question and the candidate options instead of guessing.
-- Call the extract_spec tool exactly once with your findings.`;
+- Call the extract_spec tool exactly once with your findings.
+
+${MULTI_VARIANT_RULE}`;
 
 // Extraction from the model's GENERAL KNOWLEDGE (no web search, no datasheet). Used when
 // web_search isn't available. Honest about provenance: no source_refs, flagged for SME.
@@ -86,7 +100,9 @@ Rules:
 - Fill ONLY values you are reasonably confident are correct for this specific model/family. OMIT anything uncertain — never fabricate.
 - Do NOT populate source_refs — these values are knowledge-based (not read from a datasheet) and will be flagged for SME verification.
 - If the exact model/configuration is genuinely ambiguous AND not already specified by the user, populate "disambiguation" with ONE targeted question and the candidate options. Otherwise extract directly without asking.
-- Call the extract_spec tool exactly once.`;
+- Call the extract_spec tool exactly once.
+
+${MULTI_VARIANT_RULE}`;
 
 // Keep the uploaded text within the FAST model's context window.
 const UPLOAD_TEXT_LIMIT = 40_000;
@@ -110,16 +126,23 @@ function hasData(payload: SpecPayload): boolean {
   return Object.values(payload.spec).some((v) => v != null && v !== "");
 }
 
-/** Extract the spec from already-parsed uploaded brochure text via Nebius (no web_search). */
+/** Extract the spec from already-parsed uploaded brochure text via Nebius (no web_search).
+ *  When `model` is supplied (extracted at intake or pinned by a disambiguation answer), the
+ *  prompt targets that one model COLUMN so a multi-variant table can't be blended. */
 async function extractFromUploadedText(
   uploadedText: string,
   fields: SpecFieldMeta[],
+  model?: string,
 ): Promise<DiscoverResult | null> {
   const text = uploadedText.slice(0, UPLOAD_TEXT_LIMIT);
+  const targetModel = model?.trim();
+  const modelHint = targetModel
+    ? `The SME indicated the model is "${targetModel}". If it matches one column header, extract THAT column's values directly (no disambiguation). If it is a series/family name spanning several variant columns, disambiguate among those exact columns instead of guessing.\n\n`
+    : "";
   const args = await nebiusToolCall({
     model: NEBIUS_MODEL_FAST,
     system: UPLOAD_SYSTEM,
-    user: `Datasheet / manual text:\n\n${text}`,
+    user: `${modelHint}Datasheet / manual text:\n\n${text}`,
     toolName: "extract_spec",
     parameters: buildSpecJsonSchema(fields) as Record<string, unknown>,
     timeoutMs: LIVE_BUDGET_MS,
@@ -258,7 +281,7 @@ export async function discoverSpec(input: DiscoverInput): Promise<DiscoverResult
   const uploaded = input.uploadedText?.trim();
   if (uploaded && hasNebiusEnv()) {
     try {
-      const result = await extractFromUploadedText(uploaded, fields);
+      const result = await extractFromUploadedText(uploaded, fields, input.model);
       if (result && hasData(result)) return result;
     } catch {
       // fall through to the other paths

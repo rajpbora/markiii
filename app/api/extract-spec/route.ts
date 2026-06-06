@@ -8,16 +8,27 @@ export const runtime = "nodejs";
 export const maxDuration = 120;
 
 /**
- * POST { runId, model } — re-extract once a disambiguation answer pins the model.
- * Pins the resolved model so the discoverer no longer asks, overwrites the draft.
+ * POST { runId, model, uploadedText? } — re-extract once a disambiguation answer pins the
+ * model. Pins the resolved model so the discoverer no longer asks, and (when the source was
+ * an uploaded brochure) re-reads THAT brochure's chosen column instead of falling back to web
+ * search. Overwrites the draft.
  */
 export async function POST(req: Request) {
   let runId = "";
   let model = "";
+  let uploadedText: string | undefined;
   try {
-    const body = (await req.json()) as { runId?: unknown; model?: unknown };
+    const body = (await req.json()) as {
+      runId?: unknown;
+      model?: unknown;
+      uploadedText?: unknown;
+    };
     runId = typeof body.runId === "string" ? body.runId : "";
     model = typeof body.model === "string" ? body.model : "";
+    uploadedText =
+      typeof body.uploadedText === "string" && body.uploadedText.trim()
+        ? body.uploadedText
+        : undefined;
   } catch {
     return NextResponse.json({ error: "Expected JSON body { runId, model }" }, { status: 400 });
   }
@@ -37,6 +48,7 @@ export async function POST(req: Request) {
   const result = await discoverSpec({
     ...ctx,
     model,
+    uploadedText,
     freeText: run.intake_text ?? undefined,
   });
   const resolved = { ...result, disambiguation: null };

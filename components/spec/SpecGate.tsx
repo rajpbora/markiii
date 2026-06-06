@@ -98,7 +98,9 @@ export function SpecGate({
         } else {
           applyPayload(data);
           setSourceNote(sourceLabel(data.source));
-          if (uploadedText) window.sessionStorage.removeItem(`qf-brochure-text-${runId}`);
+          // Keep the brochure text in sessionStorage until the spec is locked: a pending
+          // disambiguation answer re-extracts from THIS brochure's chosen column (see
+          // resolveDisambiguation). It's cleared in lock() once the spec is final.
         }
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : "Discovery failed");
@@ -185,10 +187,16 @@ export function SpecGate({
     setResolving(true);
     setError(null);
     try {
+      // Re-supply the uploaded brochure text (if any) so extraction re-reads THIS datasheet's
+      // chosen model column rather than falling back to web search for the pinned model.
+      const uploadedText =
+        typeof window !== "undefined"
+          ? window.sessionStorage.getItem(`qf-brochure-text-${runId}`) ?? undefined
+          : undefined;
       const res = await fetch("/api/extract-spec", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ runId, model }),
+        body: JSON.stringify({ runId, model, uploadedText }),
       });
       const data = await res.json();
       if (!res.ok) setError(data.error ?? "Extraction failed");
@@ -217,6 +225,9 @@ export function SpecGate({
       else {
         setLocked(true);
         setLockedBy(`${signer.name} — ${signer.role}`);
+        // Spec is final — the uploaded brochure text is no longer needed for re-extraction.
+        if (typeof window !== "undefined")
+          window.sessionStorage.removeItem(`qf-brochure-text-${runId}`);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Lock failed");
