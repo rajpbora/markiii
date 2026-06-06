@@ -39,11 +39,7 @@ export default async function V2VerifyPage({
         Nothing is drafted until you lock. Review citations, edit values, and mark gaps.
       </p>
       <div className="mt-6">
-        <SpecGate
-          runId={data.runId}
-          initial={data.initial}
-          gapsHref={V2_WIZARD_PATHS.gaps}
-        />
+        <SpecGate runId={data.runId} initial={data.initial} />
       </div>
     </V2WizardShell>
   );

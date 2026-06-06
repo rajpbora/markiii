@@ -35,11 +35,7 @@ export default async function V2GapsPage({
       }
     >
       <h1 className="ui-title text-ink">A few details the brochure couldn&apos;t supply</h1>
-      <GapForm
-        runId={data.runId}
-        initial={data.initial}
-        workspaceHref={V2_WIZARD_PATHS.workspace}
-      />
+      <GapForm runId={data.runId} initial={data.initial} />
     </V2WizardShell>
   );
 }
