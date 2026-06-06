@@ -80,6 +80,10 @@ export function SpecGate({
 
   const dirtyRef = useRef(false);
   const saveInFlightRef = useRef(false);
+  // Guards the mount-time discovery so a StrictMode double-invoke (dev) or remount
+  // can't fire /api/discover-brochure twice — two concurrent discoveries generate two
+  // profiles and race the persisted spec_fields (the verify field-set bug).
+  const discoverStartedRef = useRef(false);
   const specRef = useRef(spec);
   const fieldStatusRef = useRef(fieldStatus);
   specRef.current = spec;
@@ -87,8 +91,11 @@ export function SpecGate({
 
   // Kick off discovery on mount when no draft exists yet.
   useEffect(() => {
-    if (initial) return;
-    let cancelled = false;
+    if (initial || discoverStartedRef.current) return;
+    discoverStartedRef.current = true;
+    // NB: no per-run `cancelled` flag. The discoverStartedRef guard already prevents a
+    // StrictMode double-invoke from firing two discoveries; cancelling on the (simulated)
+    // cleanup would discard the only in-flight discovery's result and hang the spinner.
     (async () => {
       try {
         // If the intake step uploaded a brochure/manual, extract from that text
@@ -106,7 +113,6 @@ export function SpecGate({
           signal: controller.signal,
         }).finally(() => clearTimeout(abortTimer));
         const data = await res.json();
-        if (cancelled) return;
         if (!res.ok) {
           setError(data.error ?? "Discovery failed");
         } else {
@@ -117,14 +123,11 @@ export function SpecGate({
           // resolveDisambiguation). It's cleared in lock() once the spec is final.
         }
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Discovery failed");
+        setError(e instanceof Error ? e.message : "Discovery failed");
       } finally {
-        if (!cancelled) setDiscovering(false);
+        setDiscovering(false);
       }
     })();
-    return () => {
-      cancelled = true;
-    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
