@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Box, ChevronRight, Plus } from "lucide-react";
 import type { V2EquipmentProject } from "@/lib/v2/types";
+import { manufacturerModelLabel } from "@/lib/v2/adapters/mappers";
 import { V2Avatar } from "@/components/v2/shell/V2Avatar";
 import { V2ProgressSegments } from "@/components/v2/shell/V2ProgressSegments";
 import { V2StatusBadge } from "./V2StatusBadge";
@@ -34,10 +35,10 @@ export function V2EquipmentCard({ project }: { project: V2EquipmentProject }) {
 
       <div className="flex flex-col gap-1">
         <span className="text-[16px] font-semibold tracking-tight text-ink">
-          {project.nickname}
+          {project.equipmentType}
         </span>
         <span className="mono-id text-ink-secondary">
-          {project.manufacturer} · {project.model}
+          {manufacturerModelLabel(project.manufacturer, project.model)}
         </span>
       </div>
 

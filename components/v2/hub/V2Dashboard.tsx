@@ -44,6 +44,7 @@ export function V2Dashboard({
       if (!matchesFilter(p, filter)) return false;
       if (!q) return true;
       return (
+        p.equipmentType.toLowerCase().includes(q) ||
         p.nickname.toLowerCase().includes(q) ||
         p.manufacturer.toLowerCase().includes(q) ||
         p.model.toLowerCase().includes(q)

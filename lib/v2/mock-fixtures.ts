@@ -71,6 +71,7 @@ export const MOCK_EQUIPMENT_PROJECTS: V2EquipmentProject[] = [
     id: "eq-tablet-b",
     runId: "run-sejong-demo",
     nickname: "Tablet Press — Suite B",
+    equipmentType: "Rotary Tablet Press",
     manufacturer: "Sejong Pharmatech",
     model: "GRC-15S",
     signed: 2,
@@ -86,6 +87,7 @@ export const MOCK_EQUIPMENT_PROJECTS: V2EquipmentProject[] = [
     id: "eq-capsule-a",
     runId: "run-capsule-demo",
     nickname: "Capsule Filler — Suite A",
+    equipmentType: "Capsule Filler",
     manufacturer: "Bosch",
     model: "GKF 2500",
     signed: 6,
@@ -101,6 +103,7 @@ export const MOCK_EQUIPMENT_PROJECTS: V2EquipmentProject[] = [
     id: "eq-fbd",
     runId: "run-fbd-demo",
     nickname: "Fluid-Bed Dryer",
+    equipmentType: "Fluid-Bed Dryer",
     manufacturer: "Glatt",
     model: "GPCG 30",
     signed: 0,
@@ -116,6 +119,7 @@ export const MOCK_EQUIPMENT_PROJECTS: V2EquipmentProject[] = [
     id: "eq-blister",
     runId: "run-blister-demo",
     nickname: "Blister Line",
+    equipmentType: "Blister Packaging Line",
     manufacturer: "IMA",
     model: "C80",
     signed: 0,
@@ -131,6 +135,7 @@ export const MOCK_EQUIPMENT_PROJECTS: V2EquipmentProject[] = [
     id: "eq-coater",
     runId: "run-coater-demo",
     nickname: "Coater",
+    equipmentType: "Tablet Coater",
     manufacturer: "O'Hara",
     model: "LabCoat IIX",
     signed: 0,
@@ -146,7 +151,7 @@ export const MOCK_EQUIPMENT_PROJECTS: V2EquipmentProject[] = [
 
 export const MOCK_WORKFLOW_ROWS: V2WorkflowRow[] = MOCK_EQUIPMENT_PROJECTS.map((p) => ({
   runId: p.runId,
-  equipment: p.nickname,
+  equipment: p.equipmentType,
   manufacturer: p.manufacturer,
   model: p.model,
   currentStep:

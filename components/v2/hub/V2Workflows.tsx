@@ -9,6 +9,7 @@ import { V2ProgressSegments } from "@/components/v2/shell/V2ProgressSegments";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { V2WorkflowRow } from "@/lib/v2/types";
+import { manufacturerModelLabel } from "@/lib/v2/adapters/mappers";
 import { V2StatusBadge } from "./V2StatusBadge";
 
 const FILTERS = [
@@ -132,7 +133,7 @@ export function V2Workflows({ rows: initialRows }: { rows: V2WorkflowRow[] }) {
                       <span className="text-[14px] font-semibold text-ink">{row.equipment}</span>
                     </td>
                     <td className="mono-id px-4 py-3.5 text-ink-secondary">
-                      {row.manufacturer} · {row.model}
+                      {manufacturerModelLabel(row.manufacturer, row.model)}
                     </td>
                     <td className="px-4 py-3.5">
                       <div className="flex flex-col gap-1.5">
