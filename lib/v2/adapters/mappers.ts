@@ -10,6 +10,48 @@ import type {
 
 const CORE_STEP_COUNT = 6;
 
+/** Shown wherever an equipment type / manufacturer / model hasn't been identified. */
+const PLACEHOLDER = "Unknown";
+
+/** Title-case a normalized type label ("rotary tablet press" → "Rotary Tablet Press"). */
+function titleCase(s: string): string {
+  return s
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
+/**
+ * Treat empty/whitespace, gap markers, and dash/N-A/Unknown tokens as "not identified" so
+ * they fall through to the placeholder instead of rendering literally.
+ */
+function cleanValue(v: unknown): string | undefined {
+  if (typeof v !== "string") return undefined;
+  const t = v.trim();
+  if (!t) return undefined;
+  if (t.startsWith("[")) return undefined; // [GAP: …] / [NEEDS SME REVIEW]
+  const low = t.toLowerCase();
+  if (["n/a", "na", "—", "-", "--", "unknown"].includes(low)) return undefined;
+  return t;
+}
+
+/** Display equipment type: prefer the canonical profile type, then the router's extraction. */
+function displayEquipmentType(
+  profileType: string | null | undefined,
+  routing: RoutingResult | null | undefined,
+): string {
+  const t =
+    cleanValue(profileType) ?? cleanValue(routing?.extractedEquipment?.equipmentType);
+  return t ? titleCase(t) : PLACEHOLDER;
+}
+
+/** "Sejong · GRC-15S" / "Sejong · Unknown" / a single "Unknown" when both are missing. */
+export function manufacturerModelLabel(manufacturer: string, model: string): string {
+  if (manufacturer === PLACEHOLDER && model === PLACEHOLDER) return PLACEHOLDER;
+  return `${manufacturer} · ${model}`;
+}
+
 export function formatRelativeTime(iso: string): string {
   const ms = Date.now() - new Date(iso).getTime();
   const secs = Math.floor(ms / 1000);
@@ -98,13 +140,16 @@ export function currentStepLabel(
 }
 
 function equipmentNames(
-  label: string,
   routing: RoutingResult | null | undefined,
+  specManufacturer?: string | null,
+  specModel?: string | null,
 ): { manufacturer: string; model: string } {
   const extracted = routing?.extractedEquipment;
+  // Prefer the SME-extracted/confirmed spec values, then the router's intake extraction.
   return {
-    manufacturer: extracted?.manufacturer ?? label.split("—")[0]?.trim() ?? label,
-    model: extracted?.model ?? "—",
+    manufacturer:
+      cleanValue(specManufacturer) ?? cleanValue(extracted?.manufacturer) ?? PLACEHOLDER,
+    model: cleanValue(specModel) ?? cleanValue(extracted?.model) ?? PLACEHOLDER,
   };
 }
 
@@ -118,8 +163,17 @@ export function toEquipmentProject(input: {
   routing: RoutingResult | null;
   specLocked: boolean;
   ownerName: string;
+  /** Canonical equipment type from the QualificationProfile (drives the display type). */
+  equipmentType?: string | null;
+  /** SME-extracted manufacturer/model from the locked-or-draft equipment spec. */
+  specManufacturer?: string | null;
+  specModel?: string | null;
 }): V2EquipmentProject {
-  const { manufacturer, model } = equipmentNames(input.label, input.routing);
+  const { manufacturer, model } = equipmentNames(
+    input.routing,
+    input.specManufacturer,
+    input.specModel,
+  );
   const { status, statusLabel } = deriveEquipmentStatus({
     hasRun: !!input.runId,
     specLocked: input.specLocked,
@@ -130,6 +184,7 @@ export function toEquipmentProject(input: {
     id: input.equipmentId,
     runId: input.runId ?? "",
     nickname: input.label,
+    equipmentType: displayEquipmentType(input.equipmentType, input.routing),
     manufacturer,
     model,
     signed,
@@ -150,7 +205,7 @@ export function toWorkflowRow(
 ): V2WorkflowRow {
   return {
     runId: project.runId,
-    equipment: project.nickname,
+    equipment: project.equipmentType,
     manufacturer: project.manufacturer,
     model: project.model,
     currentStep: workflow

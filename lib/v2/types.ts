@@ -16,7 +16,10 @@ export interface V2OrgUser {
 export interface V2EquipmentProject {
   id: string;
   runId: string;
+  /** Raw equipment label (the run's intake label) — used for intake-prefill links. */
   nickname: string;
+  /** Display equipment TYPE, title-cased (e.g. "Rotary Tablet Press") or "Unknown". */
+  equipmentType: string;
   manufacturer: string;
   model: string;
   signed: number;

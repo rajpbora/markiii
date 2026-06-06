@@ -94,17 +94,53 @@ async function getProfileNameRoles(
   return out;
 }
 
-async function specLockedForRuns(runIds: string[]): Promise<Map<string, boolean>> {
-  const out = new Map<string, boolean>();
+interface SpecSummary {
+  locked: boolean;
+  manufacturer?: string;
+  model?: string;
+}
+
+/**
+ * Per-run spec summary: lock status (for the status badge) + the SME-extracted
+ * manufacturer/model (for the hub display). Read regardless of draft/locked so a run
+ * still in spec verification surfaces its identity too.
+ */
+async function specSummaryForRuns(runIds: string[]): Promise<Map<string, SpecSummary>> {
+  const out = new Map<string, SpecSummary>();
   if (runIds.length === 0) return out;
   const db = getServerClient();
   const { data, error } = await db
     .from("equipment_specs")
-    .select("run_id, status")
+    .select("run_id, status, spec")
     .in("run_id", runIds);
-  if (error) throw new Error(`specLockedForRuns: ${error.message}`);
-  for (const row of (data ?? []) as { run_id: string; status: string }[]) {
-    out.set(row.run_id, row.status === "locked");
+  if (error) throw new Error(`specSummaryForRuns: ${error.message}`);
+  for (const row of (data ?? []) as {
+    run_id: string;
+    status: string;
+    spec: Record<string, unknown> | null;
+  }[]) {
+    const spec = row.spec ?? {};
+    out.set(row.run_id, {
+      locked: row.status === "locked",
+      manufacturer: typeof spec.manufacturer === "string" ? spec.manufacturer : undefined,
+      model: typeof spec.model === "string" ? spec.model : undefined,
+    });
+  }
+  return out;
+}
+
+/** Per-run canonical equipment type from the QualificationProfile (drives the hub type). */
+async function profileTypesForRuns(runIds: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (runIds.length === 0) return out;
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("qualification_profiles")
+    .select("run_id, equipment_type")
+    .in("run_id", runIds);
+  if (error) throw new Error(`profileTypesForRuns: ${error.message}`);
+  for (const row of (data ?? []) as { run_id: string; equipment_type: string | null }[]) {
+    if (row.equipment_type) out.set(row.run_id, row.equipment_type);
   }
   return out;
 }
@@ -134,9 +170,10 @@ async function lastActivityForRuns(runIds: string[]): Promise<Map<string, string
 export async function loadEquipmentProjects(userId: string): Promise<V2EquipmentProject[]> {
   const equipment = await getMyEquipment(userId);
   const runIds = equipment.map((e) => e.run_id).filter(Boolean) as string[];
-  const [runs, lockedMap, lastActivity] = await Promise.all([
+  const [runs, specSummary, profileTypes, lastActivity] = await Promise.all([
     getRunSummaries(runIds),
-    specLockedForRuns(runIds),
+    specSummaryForRuns(runIds),
+    profileTypesForRuns(runIds),
     lastActivityForRuns(runIds),
   ]);
 
@@ -147,6 +184,7 @@ export async function loadEquipmentProjects(userId: string): Promise<V2Equipment
 
   return equipment.map((eq) => {
     const run = eq.run_id ? runs.get(eq.run_id) : undefined;
+    const summary = eq.run_id ? specSummary.get(eq.run_id) : undefined;
     const ownerId = run?.created_by ?? userId;
     const startedAt = run?.created_at ?? eq.created_at;
     return toEquipmentProject({
@@ -157,8 +195,11 @@ export async function loadEquipmentProjects(userId: string): Promise<V2Equipment
       updatedAt: (eq.run_id ? lastActivity.get(eq.run_id) : undefined) ?? startedAt,
       workflow: run?.workflow_state ?? null,
       routing: run?.routing ?? null,
-      specLocked: eq.run_id ? !!lockedMap.get(eq.run_id) : false,
+      specLocked: !!summary?.locked,
       ownerName: owners.get(ownerId) ?? "Team member",
+      equipmentType: eq.run_id ? profileTypes.get(eq.run_id) : undefined,
+      specManufacturer: summary?.manufacturer,
+      specModel: summary?.model,
     });
   });
 }
@@ -166,9 +207,10 @@ export async function loadEquipmentProjects(userId: string): Promise<V2Equipment
 export async function loadWorkflowRows(userId: string): Promise<V2WorkflowRow[]> {
   const equipment = await getMyEquipment(userId);
   const runIds = equipment.map((e) => e.run_id).filter(Boolean) as string[];
-  const [runs, lockedMap, lastActivity] = await Promise.all([
+  const [runs, specSummary, profileTypes, lastActivity] = await Promise.all([
     getRunSummaries(runIds),
-    specLockedForRuns(runIds),
+    specSummaryForRuns(runIds),
+    profileTypesForRuns(runIds),
     lastActivityForRuns(runIds),
   ]);
   const creatorIds = runIds
@@ -180,6 +222,7 @@ export async function loadWorkflowRows(userId: string): Promise<V2WorkflowRow[]>
     .filter((eq) => eq.run_id)
     .map((eq) => {
       const run = runs.get(eq.run_id!)!;
+      const summary = specSummary.get(eq.run_id!);
       const project = toEquipmentProject({
         equipmentId: eq.id,
         label: eq.label,
@@ -188,10 +231,13 @@ export async function loadWorkflowRows(userId: string): Promise<V2WorkflowRow[]>
         updatedAt: lastActivity.get(eq.run_id!) ?? run.created_at,
         workflow: run.workflow_state,
         routing: run.routing,
-        specLocked: !!lockedMap.get(eq.run_id!),
+        specLocked: !!summary?.locked,
         ownerName: owners.get(run.created_by ?? userId) ?? "Team member",
+        equipmentType: profileTypes.get(eq.run_id!),
+        specManufacturer: summary?.manufacturer,
+        specModel: summary?.model,
       });
-      return toWorkflowRow(project, run.workflow_state, !!lockedMap.get(eq.run_id!));
+      return toWorkflowRow(project, run.workflow_state, !!summary?.locked);
     });
 }
 
