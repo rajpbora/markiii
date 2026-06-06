@@ -76,6 +76,24 @@ async function getProfileNames(userIds: string[]): Promise<Map<string, string>> 
   return out;
 }
 
+async function getProfileNameRoles(
+  userIds: string[],
+): Promise<Map<string, { name: string; role: string }>> {
+  const out = new Map<string, { name: string; role: string }>();
+  const ids = [...new Set(userIds.filter(Boolean))] as string[];
+  if (ids.length === 0) return out;
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("profiles")
+    .select("id, full_name, role")
+    .in("id", ids);
+  if (error) throw new Error(`getProfileNameRoles: ${error.message}`);
+  for (const row of (data ?? []) as { id: string; full_name: string; role: string }[]) {
+    out.set(row.id, { name: row.full_name || "Team member", role: row.role || "Member" });
+  }
+  return out;
+}
+
 async function specLockedForRuns(runIds: string[]): Promise<Map<string, boolean>> {
   const out = new Map<string, boolean>();
   if (runIds.length === 0) return out;
@@ -91,13 +109,35 @@ async function specLockedForRuns(runIds: string[]): Promise<Map<string, boolean>
   return out;
 }
 
+/**
+ * Most-recent activity timestamp per run, from the audit log (every edit/sign/state
+ * change appends a row). This is the live "last updated" signal — `runs` has no
+ * `updated_at` column. Rows come newest-first, so the first seen per run wins.
+ */
+async function lastActivityForRuns(runIds: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (runIds.length === 0) return out;
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("audit_log")
+    .select("run_id, created_at")
+    .in("run_id", runIds)
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(`lastActivityForRuns: ${error.message}`);
+  for (const row of (data ?? []) as { run_id: string | null; created_at: string }[]) {
+    if (row.run_id && !out.has(row.run_id)) out.set(row.run_id, row.created_at);
+  }
+  return out;
+}
+
 /** Hub equipment cards — mirrors GET /api/equipment + run/workflow join. */
 export async function loadEquipmentProjects(userId: string): Promise<V2EquipmentProject[]> {
   const equipment = await getMyEquipment(userId);
   const runIds = equipment.map((e) => e.run_id).filter(Boolean) as string[];
-  const [runs, lockedMap] = await Promise.all([
+  const [runs, lockedMap, lastActivity] = await Promise.all([
     getRunSummaries(runIds),
     specLockedForRuns(runIds),
+    lastActivityForRuns(runIds),
   ]);
 
   const creatorIds = runIds
@@ -108,11 +148,13 @@ export async function loadEquipmentProjects(userId: string): Promise<V2Equipment
   return equipment.map((eq) => {
     const run = eq.run_id ? runs.get(eq.run_id) : undefined;
     const ownerId = run?.created_by ?? userId;
+    const startedAt = run?.created_at ?? eq.created_at;
     return toEquipmentProject({
       equipmentId: eq.id,
       label: eq.label,
       runId: eq.run_id,
-      updatedAt: run?.created_at ?? eq.created_at,
+      startedAt,
+      updatedAt: (eq.run_id ? lastActivity.get(eq.run_id) : undefined) ?? startedAt,
       workflow: run?.workflow_state ?? null,
       routing: run?.routing ?? null,
       specLocked: eq.run_id ? !!lockedMap.get(eq.run_id) : false,
@@ -124,9 +166,10 @@ export async function loadEquipmentProjects(userId: string): Promise<V2Equipment
 export async function loadWorkflowRows(userId: string): Promise<V2WorkflowRow[]> {
   const equipment = await getMyEquipment(userId);
   const runIds = equipment.map((e) => e.run_id).filter(Boolean) as string[];
-  const [runs, lockedMap] = await Promise.all([
+  const [runs, lockedMap, lastActivity] = await Promise.all([
     getRunSummaries(runIds),
     specLockedForRuns(runIds),
+    lastActivityForRuns(runIds),
   ]);
   const creatorIds = runIds
     .map((id) => runs.get(id)?.created_by)
@@ -141,7 +184,8 @@ export async function loadWorkflowRows(userId: string): Promise<V2WorkflowRow[]>
         equipmentId: eq.id,
         label: eq.label,
         runId: eq.run_id,
-        updatedAt: run.created_at,
+        startedAt: run.created_at,
+        updatedAt: lastActivity.get(eq.run_id!) ?? run.created_at,
         workflow: run.workflow_state,
         routing: run.routing,
         specLocked: !!lockedMap.get(eq.run_id!),
@@ -153,7 +197,9 @@ export async function loadWorkflowRows(userId: string): Promise<V2WorkflowRow[]>
 
 export async function loadQueueRows(userId: string): Promise<V2QueueRow[]> {
   const awaiting = await getAwaitingMySignature(userId);
-  return awaitingToQueueRows(awaiting);
+  const assignerIds = awaiting.map((a) => a.assigned_by).filter(Boolean) as string[];
+  const assigners = await getProfileNames(assignerIds);
+  return awaitingToQueueRows(awaiting, assigners);
 }
 
 export async function loadTeamMembers(): Promise<V2OrgUser[]> {
@@ -169,23 +215,30 @@ export async function loadCompletedBinders(): Promise<V2CompletedBinder[]> {
   const db = getServerClient();
   const { data, error } = await db
     .from("runs")
-    .select("id, equipment_label, binder_path, workflow_state, created_at, equipment(label)")
+    .select(
+      "id, equipment_label, binder_path, workflow_state, created_at, created_by, equipment(label)",
+    )
     .not("binder_path", "is", null)
     .order("created_at", { ascending: false });
   if (error) throw new Error(`loadCompletedBinders: ${error.message}`);
 
-  return ((data ?? []) as Record<string, unknown>[]).map((row) => {
+  const rows = (data ?? []) as Record<string, unknown>[];
+  const ownerIds = rows.map((r) => r.created_by as string | null).filter(Boolean) as string[];
+  const owners = await getProfileNameRoles(ownerIds);
+
+  return rows.map((row) => {
     const equipment = row.equipment as { label?: string } | null;
     const label =
       equipment?.label ?? (row.equipment_label as string | null) ?? "Equipment";
+    const owner = owners.get(row.created_by as string);
     return toCompletedBinder({
       runId: row.id as string,
       equipmentLabel: label,
       binderPath: row.binder_path as string,
       workflow: (row.workflow_state as WorkflowState | null) ?? null,
       completedAt: row.created_at as string,
-      exportedBy: "QualForge",
-      exportedRole: "Export",
+      exportedBy: owner?.name ?? "QualForge",
+      exportedRole: owner?.role ?? "Export",
     });
   });
 }

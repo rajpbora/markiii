@@ -5,6 +5,7 @@ import { deriveInitialState } from "@/lib/workflow/stateMachine";
 import {
   createRun,
   appendAudit,
+  createEquipment,
   setRunEquipment,
   getDefaultOrgId,
   getEquipmentRequirements,
@@ -124,9 +125,26 @@ export async function POST(req: Request) {
     routing,
     workflowState: initialState,
   });
-  // Link this run to its parent equipment (the multi-equipment model) + owner.
-  if (equipmentId) {
-    await setRunEquipment(runId, equipmentId, user?.userId).catch(() => {});
+  // Link this run to its parent equipment (the multi-equipment model) + owner. When
+  // the intake came straight from "New equipment" (no equipmentId), create the parent
+  // equipment row now so the run shows up on the dashboard (which lists `equipment`).
+  let parentEquipmentId = equipmentId;
+  if (!parentEquipmentId && user) {
+    const equipmentName =
+      effectiveLabel ?? routing.extractedEquipment?.label ?? text.trim().slice(0, 80);
+    try {
+      const created = await createEquipment({
+        createdBy: user.userId,
+        label: equipmentName,
+        equipmentType: equipmentType ?? undefined,
+      });
+      parentEquipmentId = created.id;
+    } catch {
+      // Non-fatal: the run is still created; it just won't have a parent equipment row.
+    }
+  }
+  if (parentEquipmentId) {
+    await setRunEquipment(runId, parentEquipmentId, user?.userId).catch(() => {});
   }
   await appendAudit(runId, {
     actor: "system",

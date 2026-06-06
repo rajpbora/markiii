@@ -653,6 +653,19 @@ export async function getDefaultOrgId(): Promise<string> {
   return (data as { id: string }).id;
 }
 
+/** The single org's display name (for the profile/workspace chrome). */
+export async function getOrgName(): Promise<string> {
+  const db = getServerClient();
+  const { data, error } = await db
+    .from("org")
+    .select("name")
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(`getOrgName: ${error.message}`);
+  return ((data as { name?: string } | null)?.name) || "QualForge";
+}
+
 // ── Equipment required-document intelligence (Supabase-backed knowledge base) ─────────
 // AI-determined "which documents does this equipment type require" — cached here so
 // later runs reuse it and an SME can maintain it. Equipment knowledge lives in Supabase,
@@ -1021,6 +1034,8 @@ export interface AwaitingRow {
   run_id: string;
   doc_id: string;
   equipment_label: string;
+  assigned_at: string | null;
+  assigned_by: string | null;
 }
 
 export async function getAwaitingMySignature(
@@ -1029,7 +1044,9 @@ export async function getAwaitingMySignature(
   const db = getServerClient();
   const { data, error } = await db
     .from("document_approvers")
-    .select("run_id, doc_id, runs(equipment_label, equipment(label))")
+    .select(
+      "run_id, doc_id, assigned_at, assigned_by, runs(equipment_label, equipment(label))",
+    )
     .eq("approver_id", userId)
     .is("signed_at", null);
   if (error) throw new Error(`getAwaitingMySignature: ${error.message}`);
@@ -1043,6 +1060,8 @@ export async function getAwaitingMySignature(
       run_id: d.run_id as string,
       doc_id: d.doc_id as string,
       equipment_label: label as string,
+      assigned_at: (d.assigned_at as string | null) ?? null,
+      assigned_by: (d.assigned_by as string | null) ?? null,
     };
   });
 }
