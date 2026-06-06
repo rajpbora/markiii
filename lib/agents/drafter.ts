@@ -17,7 +17,8 @@ import {
 
 // The documents the LLM drafter produces. The RTM is excluded — it is DERIVED in code
 // (lib/agents/rtm.ts), never drafted (golden rule #4).
-type DraftableDocId = Exclude<GeneratedDocId, "rtm">;
+export type DraftableDocId = Exclude<GeneratedDocId, "rtm">;
+import { loadDocTemplate, templateBlock } from "./templates";
 import { buildUrsJsonSchema, validateUrs, type UrsDocument } from "../schemas/urs";
 import { buildIqJsonSchema, IQ_TEST_ITEMS } from "../schemas/iq";
 import { buildOqJsonSchema, OQ_TEST_ITEMS } from "../schemas/oq";
@@ -276,12 +277,20 @@ async function liveDraft(
 ): Promise<GeneratedDocument | null> {
   const cfg = DOC_CONFIG[docId];
 
+  // If a site reference template exists for this doc type, ground the draft on it by
+  // appending it to the system prompt (guides section set + minimum coverage, not the JSON
+  // shape). Missing template => "" => draft freely with the built-in role prompt only.
+  const template = await loadDocTemplate(docId);
+  const system = template
+    ? `${cfg.system(ctx)}\n\n${templateBlock(template)}`
+    : cfg.system(ctx);
+
   // Forced single-tool call against Nebius (OpenAI-compatible). Returns the parsed
   // JSON arguments directly; throws on timeout / missing tool call / bad JSON, which
   // generateDocumentDraft catches and falls back to the fixture.
   const emitted = await nebiusToolCall({
     model: NEBIUS_MODEL_DRAFT,
-    system: cfg.system(ctx),
+    system,
     user: cfg.user(ctx),
     toolName: "emit_document",
     parameters: cfg.schema() as Record<string, unknown>,
