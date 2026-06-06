@@ -50,7 +50,7 @@ export function V2VerifyStep({ runId = V2_DEMO_RUN_ID }: { runId?: string }) {
           {gapCount} gap{gapCount === 1 ? "" : "s"} will be collected next
         </span>
         <Button variant="primary" asChild>
-          <Link href={`/v2/gaps?run=${encodeURIComponent(runId)}`}>Lock specifications</Link>
+          <Link href={`/gaps?run=${encodeURIComponent(runId)}`}>Lock specifications</Link>
         </Button>
       </div>
     </V2WizardShell>

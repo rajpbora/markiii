@@ -46,7 +46,7 @@ export function V2SignUpForm() {
       return;
     }
     if (data.session) {
-      router.replace("/v2/dashboard");
+      router.replace("/dashboard");
       router.refresh();
       return;
     }
@@ -161,7 +161,7 @@ export function V2SignUpForm() {
       <p className="mt-[18px] flex items-center justify-center gap-1.5 text-[13px]">
         <span className="text-ink-secondary">Already have an account?</span>
         <Link
-          href="/v2/login"
+          href="/login"
           className="font-semibold text-primary hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         >
           Sign in

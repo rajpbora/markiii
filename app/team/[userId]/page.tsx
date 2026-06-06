@@ -15,7 +15,7 @@ export default async function V2TeamMemberRoute({
   params: Promise<{ userId: string }>;
 }) {
   const user = await loadCurrentUser();
-  if (!user) redirect("/v2/login");
+  if (!user) redirect("/login");
 
   const { userId } = await params;
   const team = await loadTeamMembers();

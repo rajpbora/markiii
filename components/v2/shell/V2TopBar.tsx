@@ -20,7 +20,7 @@ export function V2TopBar({
       )}
     >
       <Link
-        href="/v2/dashboard"
+        href="/dashboard"
         className="flex items-center gap-2.5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
       >
         <span

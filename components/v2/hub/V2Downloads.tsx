@@ -90,7 +90,7 @@ export function V2Downloads({ binders: initialBinders }: { binders: V2CompletedB
             <FileArchive className="mx-auto size-10 text-ink-muted" strokeWidth={1.5} aria-hidden />
             <p className="ui-body mt-4 text-ink-secondary">No completed binders match your search.</p>
             <Link
-              href="/v2/workflows"
+              href="/workflows"
               className="mt-3 inline-flex text-[14px] font-semibold text-primary hover:text-primary-hover"
             >
               View ongoing workflows →

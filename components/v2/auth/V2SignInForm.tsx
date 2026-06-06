@@ -30,7 +30,7 @@ function V2SignInFallback() {
 function V2SignInFormInner() {
   const router = useRouter();
   const params = useSearchParams();
-  const next = params.get("next") || "/v2/dashboard";
+  const next = params.get("next") || "/dashboard";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -137,7 +137,7 @@ function V2SignInFormInner() {
       </div>
 
       <Button variant="secondary" className="w-full" asChild>
-        <Link href="/v2/signup">Create an account</Link>
+        <Link href="/signup">Create an account</Link>
       </Button>
     </V2AuthShell>
   );

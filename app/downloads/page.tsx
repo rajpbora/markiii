@@ -11,7 +11,7 @@ export const metadata = {
 
 export default async function V2DownloadsPage() {
   const user = await loadCurrentUser();
-  if (!user) redirect("/v2/login");
+  if (!user) redirect("/login");
 
   const binders = await loadCompletedBinders();
   return <V2Downloads binders={binders} />;

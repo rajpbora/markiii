@@ -170,7 +170,7 @@ export function V2Workflows({ rows: initialRows }: { rows: V2WorkflowRow[] }) {
                     <td className="mono-id px-4 py-3.5 text-ink-muted">{row.updated}</td>
                     <td className="px-4 py-3.5 text-right">
                       <Link
-                        href={`/v2/workspace?run=${encodeURIComponent(row.runId)}`}
+                        href={`/workspace?run=${encodeURIComponent(row.runId)}`}
                         className="inline-flex items-center gap-1 rounded-sm px-2 py-1 text-[13px] font-semibold text-primary transition-colors hover:bg-primary-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                       >
                         Open

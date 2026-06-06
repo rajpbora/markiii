@@ -15,9 +15,9 @@ type Filter = (typeof FILTERS)[number];
 
 function quickLinks(awaitingCount: number) {
   return [
-    { href: "/v2/workflows", label: "View all workflows" },
-    { href: "/v2/queue", label: "Review queue", badge: awaitingCount || undefined },
-    { href: "/v2/downloads", label: "Download completed binders" },
+    { href: "/workflows", label: "View all workflows" },
+    { href: "/queue", label: "Review queue", badge: awaitingCount || undefined },
+    { href: "/downloads", label: "Download completed binders" },
   ] as const;
 }
 
@@ -63,7 +63,7 @@ export function V2Dashboard({
             </p>
           </div>
           <Button variant="primary" asChild>
-            <Link href="/v2/intake">
+            <Link href="/intake">
               <Plus strokeWidth={2} aria-hidden />
               New equipment
             </Link>

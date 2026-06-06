@@ -46,7 +46,7 @@ export function V2Profile({
 
   async function signOut() {
     await getBrowserSupabase().auth.signOut();
-    router.replace("/v2/login");
+    router.replace("/login");
     router.refresh();
   }
 
@@ -132,7 +132,7 @@ export function V2Profile({
                     Save changes
                   </Button>
                   <Button type="button" variant="secondary" asChild>
-                    <Link href="/v2/team">
+                    <Link href="/team">
                       <Users strokeWidth={1.75} aria-hidden />
                       Team roster
                     </Link>

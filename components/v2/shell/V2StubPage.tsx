@@ -11,7 +11,7 @@ export function V2StubPage({ title }: { title: string }) {
           This screen is next in the v2 build order.
         </p>
         <Link
-          href="/v2/dashboard"
+          href="/dashboard"
           className="mt-4 inline-flex text-[14px] font-semibold text-primary hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         >
           ← Back to equipment

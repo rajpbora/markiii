@@ -13,7 +13,7 @@ export function V2AuthShell({
     <div className="flex min-h-screen items-center justify-center overflow-auto bg-bg-app px-4 py-10">
       <div className="flex w-full max-w-[420px] flex-col items-center">
         <Link
-          href="/v2"
+          href="/screens"
           className="mb-[22px] flex items-center gap-2.5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         >
           <span

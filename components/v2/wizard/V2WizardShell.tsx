@@ -5,10 +5,10 @@ import { V2TopBar } from "@/components/v2/shell/V2TopBar";
 import { V2UserMenu } from "@/components/v2/shell/V2UserMenu";
 
 const STEPS = [
-  { n: 1, label: "Equipment intake", href: "/v2/intake" },
-  { n: 2, label: "Verify spec", href: "/v2/verify" },
-  { n: 3, label: "Gaps", href: "/v2/gaps" },
-  { n: 4, label: "Workspace", href: "/v2/workspace" },
+  { n: 1, label: "Equipment intake", href: "/intake" },
+  { n: 2, label: "Verify spec", href: "/verify" },
+  { n: 3, label: "Gaps", href: "/gaps" },
+  { n: 4, label: "Workspace", href: "/workspace" },
 ] as const;
 
 export function V2WizardShell({

@@ -147,7 +147,7 @@ export function V2ProjectPlan() {
             track
           </p>
           <Button variant="primary" asChild>
-            <Link href="/v2/dashboard">
+            <Link href="/dashboard">
               Open qualification runs
               <ArrowRight className="size-4" strokeWidth={1.9} aria-hidden />
             </Link>

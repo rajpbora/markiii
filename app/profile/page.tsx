@@ -11,7 +11,7 @@ export const metadata = {
 
 export default async function V2ProfilePage() {
   const user = await loadCurrentUser();
-  if (!user) redirect("/v2/login");
+  if (!user) redirect("/login");
 
   return (
     <V2Profile

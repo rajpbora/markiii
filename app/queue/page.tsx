@@ -11,7 +11,7 @@ export const metadata = {
 
 export default async function V2QueuePage() {
   const user = await loadCurrentUser();
-  if (!user) redirect("/v2/login");
+  if (!user) redirect("/login");
 
   const rows = await loadQueueRows(user.userId);
   return <V2ReviewQueue rows={rows} />;

@@ -143,7 +143,7 @@ function ReturnedView() {
       <div className="mt-6 flex flex-wrap gap-3">
         <Button variant="secondary">View change request</Button>
         <Button variant="primary" asChild>
-          <Link href="/v2/workspace?run=run-sejong-demo">Address &amp; re-submit</Link>
+          <Link href="/workspace?run=run-sejong-demo">Address &amp; re-submit</Link>
         </Button>
       </div>
     </article>

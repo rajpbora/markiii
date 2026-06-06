@@ -7,13 +7,13 @@ import { V2StatusBadge } from "./V2StatusBadge";
 
 function projectHref(project: V2EquipmentProject): string {
   if (project.runId) {
-    return `/v2/workspace?run=${encodeURIComponent(project.runId)}`;
+    return `/workspace?run=${encodeURIComponent(project.runId)}`;
   }
   const q = new URLSearchParams({
     equipmentId: project.id,
     equipmentLabel: project.nickname,
   });
-  return `/v2/intake?${q.toString()}`;
+  return `/intake?${q.toString()}`;
 }
 
 export function V2EquipmentCard({ project }: { project: V2EquipmentProject }) {
@@ -62,7 +62,7 @@ export function V2EquipmentCard({ project }: { project: V2EquipmentProject }) {
 export function V2AddEquipmentCard() {
   return (
     <Link
-      href="/v2/intake"
+      href="/intake"
       className="flex min-h-[188px] flex-col items-center justify-center gap-2.5 rounded-md border border-dashed border-line-strong bg-transparent p-5 text-ink-secondary transition-colors hover:border-primary hover:bg-surface/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
     >
       <span

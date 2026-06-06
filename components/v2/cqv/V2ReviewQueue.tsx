@@ -124,7 +124,7 @@ export function V2ReviewQueue({ rows: queueRows }: { rows: V2QueueRow[] }) {
                   <td className="mono-id px-4 py-3 text-[11.5px] text-ink-muted">{row.age}</td>
                   <td className="px-4 py-3 pr-3.5 text-right">
                     <Link
-                      href={`/v2/workspace?run=${encodeURIComponent(row.runId)}&doc=${row.docId}`}
+                      href={`/workspace?run=${encodeURIComponent(row.runId)}&doc=${row.docId}`}
                       className="inline-flex items-center gap-0.5 text-[12.5px] font-semibold text-primary hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                     >
                       Open

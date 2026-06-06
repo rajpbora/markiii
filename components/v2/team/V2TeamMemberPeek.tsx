@@ -56,7 +56,7 @@ export function V2TeamMemberPeek({
           </h2>
           <div className="flex items-center gap-1">
             <Button variant="ghost" size="sm" asChild>
-              <Link href={`/v2/team/${user.id}`}>Full page</Link>
+              <Link href={`/team/${user.id}`}>Full page</Link>
             </Button>
             <button
               ref={closeRef}

@@ -63,7 +63,7 @@ export function V2TeamRoster({ team }: { team: V2OrgUser[] }) {
                       View profile
                     </button>
                     <Link
-                      href={`/v2/team/${user.id}`}
+                      href={`/team/${user.id}`}
                       className="inline-flex items-center gap-1 text-[13px] font-semibold text-ink-secondary hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                     >
                       Open

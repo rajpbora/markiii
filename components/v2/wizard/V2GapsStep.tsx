@@ -88,12 +88,12 @@ export function V2GapsStep({ runId = V2_DEMO_RUN_ID }: { runId?: string }) {
 
       <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
         <Button variant="ghost" asChild>
-          <Link href={`/v2/workspace?run=${encodeURIComponent(runId)}`}>
+          <Link href={`/workspace?run=${encodeURIComponent(runId)}`}>
             Skip — carry gaps into draft
           </Link>
         </Button>
         <Button variant="primary" asChild>
-          <Link href={`/v2/workspace?run=${encodeURIComponent(runId)}`}>
+          <Link href={`/workspace?run=${encodeURIComponent(runId)}`}>
             Generate qualification documents
           </Link>
         </Button>

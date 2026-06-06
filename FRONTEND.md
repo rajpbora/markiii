@@ -2,6 +2,9 @@
 
 Quick guide to run the Next.js frontend locally.
 
+> **Which screens are real?** See [`docs/FRONTEND-STATUS.md`](docs/FRONTEND-STATUS.md) for a
+> route-by-route catalog of what is wired to the backend (LIVE) vs. placeholder/demo data.
+
 ## Prerequisites
 
 - **Node.js** 20+ (LTS recommended)

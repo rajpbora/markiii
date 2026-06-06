@@ -24,13 +24,13 @@ export function V2EmptyState() {
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-2.5">
             <Button variant="primary" asChild>
-              <Link href="/v2/intake">
+              <Link href="/intake">
                 <Plus className="size-4" strokeWidth={2} aria-hidden />
                 New equipment
               </Link>
             </Button>
             <Button variant="secondary" asChild>
-              <Link href="/v2/intake">
+              <Link href="/intake">
                 <Upload className="size-4" strokeWidth={1.75} aria-hidden />
                 Upload a brochure
               </Link>

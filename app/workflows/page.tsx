@@ -11,7 +11,7 @@ export const metadata = {
 
 export default async function V2WorkflowsPage() {
   const user = await loadCurrentUser();
-  if (!user) redirect("/v2/login");
+  if (!user) redirect("/login");
 
   const rows = await loadWorkflowRows(user.userId);
   return <V2Workflows rows={rows} />;

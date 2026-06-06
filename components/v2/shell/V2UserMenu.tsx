@@ -32,14 +32,14 @@ export function V2UserMenu() {
 
   async function signOut() {
     await getBrowserSupabase().auth.signOut();
-    router.replace("/v2/login");
+    router.replace("/login");
     router.refresh();
   }
 
   return (
     <div className="flex items-center gap-2.5">
       <Link
-        href="/v2/profile"
+        href="/profile"
         className="flex items-center gap-2 rounded-sm px-1.5 py-1 transition-colors hover:bg-bg-app focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
       >
         <V2Avatar initials={initials} />

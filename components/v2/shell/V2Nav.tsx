@@ -28,10 +28,10 @@ export function V2Nav() {
         );
       })}
       <Link
-        href="/v2/profile"
+        href="/profile"
         className={cn(
           "ml-auto rounded-sm px-3 py-1.5 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
-          pathname === "/v2/profile"
+          pathname === "/profile"
             ? "bg-primary-tint text-primary"
             : "text-ink-secondary hover:bg-bg-app hover:text-ink",
         )}
@@ -39,7 +39,7 @@ export function V2Nav() {
         Profile
       </Link>
       <Link
-        href="/v2"
+        href="/screens"
         className="rounded-sm px-3 py-1.5 text-[13px] font-medium text-ink-muted hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
       >
         All screens

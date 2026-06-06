@@ -449,7 +449,7 @@ export function V2WorkspaceClient({
           </div>
           <div className="mt-5 border-t border-hairline pt-4">
             <Link
-              href="/v2/team"
+              href="/team"
               className="inline-block text-[12px] font-semibold text-primary hover:text-primary-hover"
             >
               View team roster →

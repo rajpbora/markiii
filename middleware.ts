@@ -5,14 +5,7 @@ import { NextResponse, type NextRequest } from "next/server";
 // auth. Unauthenticated users are redirected to /login, except for the auth pages,
 // the health check, and Next internals/static assets.
 
-const PUBLIC_PATHS = [
-  "/login",
-  "/signup",
-  "/auth",
-  "/api/health",
-  "/v2/login",
-  "/v2/signup",
-];
+const PUBLIC_PATHS = ["/login", "/signup", "/auth", "/api/health"];
 
 function isPublic(pathname: string): boolean {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/"));
@@ -50,7 +43,7 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (!user && !isPublic(pathname)) {
     const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = pathname.startsWith("/v2") ? "/v2/login" : "/login";
+    redirectUrl.pathname = "/login";
     redirectUrl.searchParams.set("next", pathname);
     return NextResponse.redirect(redirectUrl);
   }
