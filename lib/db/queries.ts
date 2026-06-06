@@ -926,6 +926,34 @@ export async function upsertQualificationProfile(
   if (error) throw new Error(`upsertQualificationProfile: ${error.message}`);
 }
 
+/**
+ * Insert a profile only if the run has none yet (first-write-wins). Unlike
+ * upsertQualificationProfile this NEVER overwrites an existing row, so concurrent
+ * discovery calls converge on a single profile instead of clobbering each other
+ * (the profiler is a non-deterministic LLM — last-write-wins would swap the field
+ * set out from under an in-flight verify render). Caller should re-read after.
+ */
+export async function insertQualificationProfileIfAbsent(
+  runId: string,
+  profile: QualificationProfile,
+  equipmentType: string,
+  source: string,
+  generatedBy?: string,
+): Promise<void> {
+  const db = getServerClient();
+  const { error } = await db.from("qualification_profiles").upsert(
+    {
+      run_id: runId,
+      profile,
+      equipment_type: equipmentType,
+      source,
+      generated_by: generatedBy ?? null,
+    },
+    { onConflict: "run_id", ignoreDuplicates: true },
+  );
+  if (error) throw new Error(`insertQualificationProfileIfAbsent: ${error.message}`);
+}
+
 // ── Document approvers (M8 multi-approver / all-must-sign) ─────────────────────────────
 // The roster of people who must each sign a document before it advances. Mirrors the
 // state machine's RequiredApprover[] in the DB so routing survives reloads. signed_at /

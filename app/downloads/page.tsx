@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Downloads — QualForge v2",
+  title: "Downloads — QualForge",
 };
 
 export default async function V2DownloadsPage() {

@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Equipment — QualForge v2",
+  title: "Equipment — QualForge",
 };
 
 export default async function V2DashboardPage() {

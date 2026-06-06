@@ -1,6 +1,6 @@
 import {
   getQualificationProfile,
-  upsertQualificationProfile,
+  insertQualificationProfileIfAbsent,
   type RunRow,
 } from "../db/queries";
 import { generateProfile } from "./profiler";
@@ -22,14 +22,18 @@ export async function ensureProfile(run: RunRow): Promise<QualificationProfile> 
     equipmentType,
     intakeText: run.intake_text ?? undefined,
   });
-  await upsertQualificationProfile(
+  // First-write-wins: never clobber a profile a concurrent discovery may have just
+  // written, then re-read so every concurrent caller converges on the SAME persisted
+  // profile (fixes the verify field-set race from double-fired discovery).
+  await insertQualificationProfileIfAbsent(
     run.id,
     profile,
     profile.equipment_type,
     source,
     "agent",
   ).catch(() => {});
-  return profile;
+  const persisted = await getQualificationProfile(run.id);
+  return persisted ?? profile;
 }
 
 export interface DiscoveryContext {

@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Team member — QualForge v2",
+  title: "Team member — QualForge",
 };
 
 export default async function V2TeamMemberRoute({

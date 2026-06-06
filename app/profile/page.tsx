@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "My profile — QualForge v2",
+  title: "My profile — QualForge",
 };
 
 function formatMemberSince(iso: string | null): string {

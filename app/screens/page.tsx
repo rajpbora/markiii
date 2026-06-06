@@ -7,7 +7,7 @@ import { V2_ROUTES } from "@/lib/v2/routes";
 import { MOCK_CURRENT_USER, MOCK_ORG_LABEL } from "@/lib/v2/mock-current-user";
 
 export const metadata = {
-  title: "QualForge v2 — Screen gallery",
+  title: "QualForge — Screen gallery",
 };
 
 export default function V2GalleryPage() {
@@ -17,7 +17,7 @@ export default function V2GalleryPage() {
     <V2AppShell showNav={false}>
       <div className="mx-auto w-full max-w-[960px] flex-1 overflow-auto px-10 py-9">
         <div className="mb-8">
-          <h1 className="ui-title text-ink">QualForge v2</h1>
+          <h1 className="ui-title text-ink">QualForge</h1>
           <p className="ui-body mt-2 text-ink-secondary">
             Handoff UI — wired to production{" "}
             <span className="mono-id">/api/*</span> routes and{" "}
