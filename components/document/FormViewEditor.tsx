@@ -310,11 +310,11 @@ function ProtocolBody({
   );
 }
 
-const EXEC_COLS: { key: string; label: string; w: string }[] = [
+const EXEC_COLS: { key: string; label: string; w: string; type?: string }[] = [
   { key: "actual_result", label: "Actual result", w: "min-w-[140px]" },
   { key: "pass_fail", label: "P / F", w: "min-w-[56px]" },
   { key: "performed_by", label: "By", w: "min-w-[100px]" },
-  { key: "date", label: "Date", w: "min-w-[100px]" },
+  { key: "date", label: "Date", w: "min-w-[140px]", type: "date" },
 ];
 
 function EditableTestTable({
@@ -374,6 +374,7 @@ function EditableTestTable({
                 return (
                   <td key={c.key} className="px-2 py-2">
                     <input
+                      type={c.type ?? "text"}
                       value={edits[path] ?? ""}
                       onChange={(e) => onEditChange(path, e.target.value)}
                       onBlur={() => onEditCommit(path, `${tc.id} · ${c.label}`)}
