@@ -8,6 +8,7 @@ import type { DocumentContent, GeneratedDocId } from "@/lib/schemas/document";
 import { GENERATED_DOC_ORDER } from "@/lib/schemas/document";
 import type { FieldEditabilityMap } from "@/lib/schemas/fieldEditability";
 import { WorkflowRail } from "@/components/workflow/WorkflowRail";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { ApproverPicker } from "@/components/workspace/ApproverPicker";
 import { FormViewEditor } from "@/components/document/FormViewEditor";
 import { SignatureModal } from "@/components/document/SignatureModal";
@@ -397,10 +398,7 @@ export function WorkspaceClient({
   return (
     <div className="flex min-h-screen flex-col">
       <header className="flex h-[var(--topbar-h)] shrink-0 items-center gap-4 border-b border-hairline bg-surface px-6">
-        <div className="flex items-center gap-2">
-          <span aria-hidden className="inline-block size-[22px] rounded-sm bg-primary" />
-          <span className="ui-h3 text-ink">QualForge</span>
-        </div>
+        <BrandLogo className="h-8" />
         <span className="border-l border-hairline pl-4 text-[13px] text-ink-secondary">
           Qualifying <span className="font-semibold text-ink">{equipmentLabel}</span>
         </span>
