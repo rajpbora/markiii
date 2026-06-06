@@ -136,19 +136,28 @@ export function V2WorkspaceClient({
       if (data.audit) setAudit(data.audit);
     };
 
+    let orchestrating = false;
+
     const poll = async () => {
       try {
         const res = await fetch(`/api/run-state?runId=${encodeURIComponent(runId)}`);
         const data = await res.json();
         if (stopped || !res.ok) return;
         applyState(data);
-        if (data.complete) stop();
+        if (data.complete) {
+          stop();
+        } else if (!orchestrating) {
+          // Resume if a prior /api/generate-run died (timeout/network) mid-set.
+          void orchestrate();
+        }
       } catch {
         /* keep polling */
       }
     };
 
     const orchestrate = async () => {
+      if (orchestrating || stopped) return;
+      orchestrating = true;
       try {
         const res = await fetch("/api/generate-run", {
           method: "POST",
@@ -171,8 +180,9 @@ export function V2WorkspaceClient({
           await orchestrate();
         }
       } catch {
-        /* poller reconciles */
+        /* poll will re-invoke orchestrate while generation remains incomplete */
       } finally {
+        orchestrating = false;
         if (!stopped) await poll();
       }
     };
@@ -354,7 +364,7 @@ export function V2WorkspaceClient({
     selApprovers.length === 0;
 
   return (
-    <div className="flex min-h-screen flex-col bg-bg-app">
+    <div className="flex h-dvh flex-col overflow-hidden bg-bg-app">
       <V2TopBar
         equipmentContext={
           <>
@@ -380,7 +390,7 @@ export function V2WorkspaceClient({
         }
       />
 
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 overflow-hidden">
         <WorkflowRail
           documents={documents}
           additionalRequired={additionalRequired}
@@ -442,7 +452,7 @@ export function V2WorkspaceClient({
           </div>
         </main>
 
-        <aside className="hidden w-[var(--audit-w)] shrink-0 overflow-auto border-l border-hairline bg-surface px-4 py-5 lg:block">
+        <aside className="hidden w-[var(--audit-w)] shrink-0 min-h-0 overflow-y-auto border-l border-hairline bg-surface px-4 py-5 lg:block">
           <div className="ui-micro text-ink-muted">Activity</div>
           <div className="mt-3">
             <AuditFeed items={audit} />
