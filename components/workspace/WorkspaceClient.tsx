@@ -493,7 +493,7 @@ export function WorkspaceClient({
           <div className="mt-5 border-t border-hairline pt-4">
             <div className="ui-micro text-ink-muted">Sign-off routing</div>
             <div className="mt-3 flex items-center gap-2.5">
-              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[#E4E8EF] text-[11px] font-semibold text-primary">
+              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-avatar-bg text-[11px] font-semibold text-primary">
                 RB
               </span>
               <div className="min-w-0">
