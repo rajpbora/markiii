@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ShieldCheck } from "lucide-react";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 
 export function V2AuthShell({
   children,
@@ -14,18 +14,9 @@ export function V2AuthShell({
       <div className="flex w-full max-w-[420px] flex-col items-center">
         <Link
           href="/screens"
-          className="mb-[22px] flex items-center gap-2.5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+          className="mb-[22px] flex items-center rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         >
-          <span
-            aria-hidden
-            className="grid size-[30px] place-items-center rounded-md bg-primary text-white"
-          >
-            <ShieldCheck className="size-[17px]" strokeWidth={2} />
-          </span>
-          <span className="text-[20px] font-bold tracking-tight text-ink">QualForge</span>
-          <span className="mono-id rounded-sm bg-primary-tint px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-            v2
-          </span>
+          <BrandLogo className="h-12" />
         </Link>
 
         <div

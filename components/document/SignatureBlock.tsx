@@ -44,6 +44,24 @@ export function SignatureBlock({
   // With no roster yet, fall back to "any signature = approved" so the block still reads.
   const signed = total > 0 ? fullySigned : signatures.length > 0;
 
+  // Merge the assigned roster with collected signatures so each required approver shows
+  // up by name with a per-person status (pending vs signed timestamp) — not just a count.
+  const sigByUser = new Map(signatures.map((s) => [s.userId, s]));
+  const roster =
+    total > 0
+      ? requiredApprovers!.map((a) => ({
+          userId: a.userId,
+          name: a.name,
+          role: a.role,
+          signedAt: sigByUser.get(a.userId)?.signedAt ?? null,
+        }))
+      : signatures.map((s) => ({
+          userId: s.userId,
+          name: s.name,
+          role: s.role,
+          signedAt: s.signedAt,
+        }));
+
   return (
     <div
       className={cn(
@@ -72,15 +90,21 @@ export function SignatureBlock({
             <> · {signatures.length} of {total} signed</>
           )}
         </div>
-        {signatures.length > 0 ? (
+        {roster.length > 0 ? (
           <ul className="mt-0.5 flex flex-col gap-0.5">
-            {signatures.map((s) => (
-              <li key={s.userId} className="text-[13.5px] text-ink">
-                <span className="font-semibold">{s.name}</span>
-                <span className="text-ink-secondary"> — {s.role}</span>
-                <span className="mono-id ml-2 text-ink-muted">
-                  {formatTs(s.signedAt)}
-                </span>
+            {roster.map((a) => (
+              <li key={a.userId} className="flex items-center text-[13.5px] text-ink">
+                <span className="font-semibold">{a.name}</span>
+                <span className="text-ink-secondary"> — {a.role}</span>
+                {a.signedAt ? (
+                  <span className="mono-id ml-2 text-ink-muted">
+                    {formatTs(a.signedAt)}
+                  </span>
+                ) : (
+                  <span className="mono-id ml-2 rounded-sm bg-await-bg px-1.5 py-0.5 text-[10.5px] text-await-fg">
+                    Pending
+                  </span>
+                )}
               </li>
             ))}
           </ul>

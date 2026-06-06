@@ -9,6 +9,9 @@
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+/.playwright-mcp/
+# stray Playwright MCP screenshots dropped in repo root
+/*.png
 
 # next.js
 /.next/
