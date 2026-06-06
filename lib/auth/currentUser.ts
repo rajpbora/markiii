@@ -6,6 +6,7 @@ export interface CurrentUser {
   email: string | null;
   fullName: string;
   role: string;
+  createdAt: string | null;
 }
 
 /**
@@ -23,21 +24,23 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
 
   let fullName = (user.user_metadata?.full_name as string) ?? "";
   let role = (user.user_metadata?.role as string) ?? "SME";
+  let createdAt: string | null = user.created_at ?? null;
   try {
     const { data: profile } = await getServerClient()
       .from("profiles")
-      .select("full_name, role")
+      .select("full_name, role, created_at")
       .eq("id", user.id)
       .maybeSingle();
     if (profile) {
       fullName = profile.full_name || fullName;
       role = profile.role || role;
+      createdAt = profile.created_at || createdAt;
     }
   } catch {
     // Profile lookup is best-effort; fall back to auth metadata.
   }
 
-  return { userId: user.id, email: user.email ?? null, fullName, role };
+  return { userId: user.id, email: user.email ?? null, fullName, role, createdAt };
 }
 
 /** Throws a 401-shaped error when unauthenticated. Use at the top of route handlers. */

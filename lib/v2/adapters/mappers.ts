@@ -12,8 +12,10 @@ const CORE_STEP_COUNT = 6;
 
 export function formatRelativeTime(iso: string): string {
   const ms = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(ms / 60_000);
-  if (mins < 1) return "Just now";
+  const secs = Math.floor(ms / 1000);
+  if (secs < 5) return "Just now";
+  if (secs < 60) return `${secs}s ago`;
+  const mins = Math.floor(secs / 60);
   if (mins < 60) return `${mins}m ago`;
   const hours = Math.floor(mins / 60);
   if (hours < 24) return `${hours}h ago`;
@@ -110,6 +112,7 @@ export function toEquipmentProject(input: {
   equipmentId: string;
   label: string;
   runId?: string;
+  startedAt: string;
   updatedAt: string;
   workflow: WorkflowState | null;
   routing: RoutingResult | null;
@@ -133,6 +136,7 @@ export function toEquipmentProject(input: {
     totalSteps: CORE_STEP_COUNT,
     status,
     statusLabel,
+    started: formatRelativeTime(input.startedAt),
     updated: formatRelativeTime(input.updatedAt),
     ownerInitials: initialsFromName(input.ownerName),
     ownerName: input.ownerName,
@@ -157,13 +161,14 @@ export function toWorkflowRow(
     totalSteps: project.totalSteps,
     ownerInitials: project.ownerInitials,
     ownerName: project.ownerName,
+    started: project.started,
     updated: project.updated,
   };
 }
 
 export function awaitingToQueueRows(
   rows: AwaitingRow[],
-  submitter = "Assigned approver",
+  submitterById: Map<string, string> = new Map(),
 ): V2QueueRow[] {
   return rows.map((r) => ({
     id: `${r.run_id}-${r.doc_id}`,
@@ -173,9 +178,11 @@ export function awaitingToQueueRows(
     stage: r.doc_id.toUpperCase(),
     statusKind: "sign",
     statusLabel: "Awaiting your signature",
+    // No comments table yet — placeholder, see docs/FRONTEND-STATUS.md.
     openComments: 0,
-    submittedBy: submitter,
-    age: "Pending",
+    submittedBy:
+      (r.assigned_by ? submitterById.get(r.assigned_by) : undefined) ?? "Assigned approver",
+    age: r.assigned_at ? formatRelativeTime(r.assigned_at) : "Pending",
   }));
 }
 

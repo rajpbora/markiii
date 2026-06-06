@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LogOut, Users } from "lucide-react";
 import { getBrowserSupabase } from "@/lib/db/supabaseBrowser";
-import { MOCK_MEMBER_SINCE, MOCK_ORG_LABEL } from "@/lib/v2/mock-current-user";
 import { V2AppShell } from "@/components/v2/shell/V2AppShell";
 import { V2Avatar } from "@/components/v2/shell/V2Avatar";
 import { Button } from "@/components/ui/button";
@@ -14,13 +13,19 @@ import { Input } from "@/components/ui/input";
 export function V2Profile({
   initial,
 }: {
-  initial: { full_name: string; email: string; role: string };
+  initial: {
+    full_name: string;
+    email: string;
+    role: string;
+    memberSince: string;
+    orgLabel: string;
+  };
 }) {
   const router = useRouter();
   const [fullName, setFullName] = useState(initial.full_name);
   const [email, setEmail] = useState(initial.email);
   const [role] = useState(initial.role);
-  const [memberSince] = useState(MOCK_MEMBER_SINCE);
+  const [memberSince] = useState(initial.memberSince);
   const [saved, setSaved] = useState(false);
   const [loading] = useState(false);
 
@@ -113,7 +118,7 @@ export function V2Profile({
 
                 <div>
                   <span className="ui-label mb-1.5 block text-ink-secondary">Organization</span>
-                  <p className="text-[14px] text-ink">{MOCK_ORG_LABEL}</p>
+                  <p className="text-[14px] text-ink">{initial.orgLabel}</p>
                 </div>
 
                 <div>

@@ -18,13 +18,18 @@ These read/write real data via `lib/v2/adapters/server.ts`, `lib/db/queries`, or
 | `/login` | `V2SignInForm` | Supabase Auth (`signInWithPassword`) |
 | `/signup` | `V2SignUpForm` | Supabase Auth (`signUp` → `handle_new_user` trigger) |
 | `/` | redirect → `/dashboard` | — |
-| `/dashboard` | `V2Dashboard` | `loadEquipmentProjects`, `loadQueueRows` |
-| `/workflows` | `V2Workflows` | `loadWorkflowRows` |
-| `/queue` | `V2ReviewQueue` | `loadQueueRows` (`/api/awaiting-signatures`) |
-| `/downloads` | `V2Downloads` | `loadCompletedBinders`, `/api/export` |
-| `/team` | `V2TeamRoster` | `loadTeamMembers` (`/api/users`) |
-| `/team/[userId]` | `V2TeamMemberPage` | `loadTeamMembers` (see placeholder note below) |
-| `/profile` | `V2Profile` | `loadCurrentUser` / `/api/me` (see placeholder note below) |
+| `/dashboard` | `V2Dashboard` | `loadEquipmentProjects`, `loadQueueRows` — equipment + live **Started / Updated** times |
+| `/workflows` | `V2Workflows` | `loadWorkflowRows` — incl. live Started/Updated |
+| `/queue` | `V2ReviewQueue` | `loadQueueRows` — live **age** + **submitted-by** (see placeholder note for comments) |
+| `/downloads` | `V2Downloads` | `loadCompletedBinders`, `/api/export` — live **exported-by** (run owner) |
+| `/team` | `V2TeamRoster` | `loadTeamMembers` (`/api/users`) — name + role (see placeholder note below) |
+| `/profile` | `V2Profile` | `loadCurrentUser` / `/api/me` — incl. live **Member since** + **Organization** |
+
+**Live relative times.** Equipment cards/workflows show **"Started Xs ago · Updated Ys ago"**:
+`Started` = `runs.created_at`; `Updated` = `MAX(audit_log.created_at)` per run (every edit/sign
+appends an audit row), via `lastActivityForRuns` + `formatRelativeTime` (compact `s/m/h/d`). The
+dashboard now lists created equipment because `/api/route-activity` creates the parent `equipment`
+row (owned by the user) when intake starts without one.
 | `/intake` | `V2IntakeStep` | `/api/route-activity`, `/api/upload-brochure` (creates a real run) |
 | `/verify` | **`SpecGate`** (production component) | `loadVerifyPageData` → `getRun`/`getSpec`/`getQualificationProfile` |
 | `/gaps` | **`GapForm`** (production component) | `loadGapsPageData` → `getRun`/`getSpec`/`getGaps` |
@@ -47,14 +52,22 @@ with **Approve & Sign** flipping a document to Signed and activating the next.
 | `/workspace/returned` | UI-state showcase of a returned/rejected doc | `lib/v2/workspace-state-mock` |
 | `/empty` | Empty / pre-intake state showcase | static (`V2EmptyState`) |
 
-### Placeholder fields inside otherwise-LIVE routes
-- **`/profile`** — "Member since" and "Organization" come from `lib/v2/mock-current-user`
-  (`MOCK_MEMBER_SINCE`, `MOCK_ORG_LABEL`); the "Save changes" button shows a success toast
-  but **does not persist** (the toast text says "mock — not persisted yet").
-  Real fields: name, email, role.
-- **`/team/[userId]`** — the "Recent activity" timeline is fixture data
-  (`MOCK_TEAM_ACTIVITY` in `lib/v2/mock-fixtures`). Identity, role, qualification tags,
-  and "last active" are real.
+### Known placeholders to revisit (inside otherwise-LIVE routes)
+These fields have **no backing column/table yet**, so they render placeholder values. Kept
+deliberately (see decision in the dashboard-live-data task) until a backing source exists:
+
+| Route | Field | Current placeholder | Why / what it needs |
+|---|---|---|---|
+| `/queue` | `openComments` | `0` | No comments table exists. Needs a `document_comments` table. |
+| `/profile` | "Save changes" | toast only, **not persisted** | Needs an update to `profiles.full_name` (+ auth metadata). |
+| `/team` & `/team/[userId]` | `email` | hidden when absent | `getOrgUsers` reads `profiles` (no email column); email lives in `auth.users`. |
+| `/team/[userId]` | "Last active" | `—` | No `profiles.last_active_at`; could use `auth.users.last_sign_in_at` (admin API). |
+| `/team/[userId]` | "Qualification roles" tags | hidden when absent | No `qualification_tags` column on `profiles`. |
+| `/team/[userId]` | "Recent activity" timeline | `MOCK_TEAM_ACTIVITY` fixture | Could derive from `audit_log`, but `actor` is free-text, not a user id — needs an actor→user link. |
+
+Now LIVE (previously placeholders): `/profile` Member-since (`profiles.created_at`) + Organization
+(`org.name`); `/queue` age (`document_approvers.assigned_at`) + submitted-by
+(`document_approvers.assigned_by` → profile name); `/downloads` exported-by (run owner profile).
 
 ### Unused showcase components (not on any live route)
 `V2VerifyStep`, `V2GapsStep`, `V2SpecFieldRow` were mock versions of the verify/gaps steps.
@@ -62,8 +75,9 @@ The live `/verify` and `/gaps` routes use the **production** `SpecGate` / `GapFo
 so these three components are dead code retained for reference only.
 
 ## Deferred (documented, not done in this pass)
-- Wire the placeholder fields to real data: profile member-since/org + persisted save;
-  team activity timeline (could derive from `audit_log`); execution-table persistence.
-- Make the `/workspace/*` state showcases render from a real run, or remove them.
+- Back the remaining placeholders in the table above (comments table; persisted profile save;
+  team email / last-active / qualification tags / activity feed).
+- `execution`-table persistence; make the `/workspace/*` state showcases render from a real run,
+  or remove them.
 - Rename `components/v2/` → `components/` and `lib/v2/` → `lib/` and drop the `V2` prefixes.
 - Remove the dead `V2VerifyStep` / `V2GapsStep` / `V2SpecFieldRow` (and `lib/v2/wizard-mock`).

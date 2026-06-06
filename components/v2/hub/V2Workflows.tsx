@@ -167,7 +167,14 @@ export function V2Workflows({ rows: initialRows }: { rows: V2WorkflowRow[] }) {
                         <span className="text-[13px] text-ink-secondary">{row.ownerName}</span>
                       </div>
                     </td>
-                    <td className="mono-id px-4 py-3.5 text-ink-muted">{row.updated}</td>
+                    <td className="px-4 py-3.5">
+                      <div className="flex flex-col gap-0.5">
+                        <span className="mono-id text-ink-muted">{row.updated}</span>
+                        <span className="mono-id text-[10.5px] text-ink-muted/70">
+                          Started {row.started}
+                        </span>
+                      </div>
+                    </td>
                     <td className="px-4 py-3.5 text-right">
                       <Link
                         href={`/workspace?run=${encodeURIComponent(row.runId)}`}

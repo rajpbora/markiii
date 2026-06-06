@@ -51,7 +51,9 @@ export function V2EquipmentCard({ project }: { project: V2EquipmentProject }) {
       <div className="flex items-center justify-between border-t border-hairline pt-3">
         <div className="flex items-center gap-2">
           <V2Avatar initials={project.ownerInitials} size={24} />
-          <span className="text-[12px] text-ink-muted">Updated {project.updated}</span>
+          <span className="text-[12px] text-ink-muted">
+            Started {project.started} · Updated {project.updated}
+          </span>
         </div>
         <ChevronRight className="size-4 text-ink-muted" strokeWidth={1.8} aria-hidden />
       </div>

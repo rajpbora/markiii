@@ -23,6 +23,7 @@ export interface V2EquipmentProject {
   totalSteps: number;
   status: "locked" | "active" | "inprogress" | "awaiting" | "signed";
   statusLabel: string;
+  started: string;
   updated: string;
   ownerInitials: string;
   ownerName: string;
@@ -39,6 +40,7 @@ export interface V2WorkflowRow {
   totalSteps: number;
   ownerInitials: string;
   ownerName: string;
+  started: string;
   updated: string;
 }
 
