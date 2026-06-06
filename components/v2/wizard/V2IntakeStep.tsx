@@ -24,6 +24,8 @@ export function V2IntakeStep() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const runId = params.get("run") ?? undefined;
+
   useEffect(() => {
     const id = params.get("equipmentId");
     const label = params.get("equipmentLabel");
@@ -71,7 +73,7 @@ export function V2IntakeStep() {
   }
 
   return (
-    <V2WizardShell currentStep={1}>
+    <V2WizardShell currentStep={1} runId={runId}>
       <h1 className="ui-title text-ink">What equipment did you receive?</h1>
       <p className="ui-body mt-1.5 text-ink-secondary">
         Describe what arrived on site. QualForge routes the activity, creates a run, and

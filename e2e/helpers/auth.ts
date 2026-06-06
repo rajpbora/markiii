@@ -19,9 +19,10 @@ export async function fetchMe(page: Page): Promise<E2EUser> {
 
 export async function loginV2(page: Page): Promise<E2EUser> {
   await page.goto("/login");
+  await page.locator("#v2-email").waitFor({ state: "visible", timeout: 30_000 });
   await page.locator("#v2-email").fill(E2E_EMAIL);
   await page.locator("#v2-password").fill(E2E_PASSWORD);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await page.waitForURL("**/dashboard**", { timeout: 60_000 });
+  await page.waitForURL(/\/dashboard/, { timeout: 90_000 });
   return fetchMe(page);
 }

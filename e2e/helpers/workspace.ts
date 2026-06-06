@@ -1,10 +1,10 @@
 import { expect, type Page } from "@playwright/test";
 import type { E2EUser } from "./auth";
 
-const SIGN_ROUNDS = 6;
 const DOC_CODES = ["URS", "IQ", "OQ", "PQ", "RTM", "VSR"] as const;
-
-const OPEN_STATUSES = ["Awaiting Signature", "In Progress", "Active"] as const;
+// StepItem aria-label uses raw DocStatus values (e.g. "AwaitingSignature", not "Awaiting signature").
+const OPEN_STATUSES = ["AwaitingSignature", "InProgress", "Active"] as const;
+const MAX_SIGN_ROUNDS = 10;
 
 export function workspaceUrl(runId: string): string {
   return `/workspace?run=${encodeURIComponent(runId)}`;
@@ -27,38 +27,57 @@ function workspaceMain(page: Page) {
   return page.locator("#main");
 }
 
-/** Select the Core-6 step that is open for signing (not Locked / Signed). */
-async function focusDocAwaitingSign(page: Page) {
-  const rail = workflowRail(page);
-  for (const status of OPEN_STATUSES) {
-    const step = rail.getByRole("button", { name: new RegExp(`— ${status}$`) });
-    if ((await step.count()) > 0) {
-      await step.first().click();
-      return;
-    }
-  }
+function approverDialog(page: Page) {
+  return page.getByTestId("approver-picker-dialog");
 }
 
-async function currentDocId(page: Page): Promise<string> {
-  await focusDocAwaitingSign(page);
-  const step = page.locator('[aria-current="step"]');
+function signModal(page: Page) {
+  return page
+    .getByRole("dialog")
+    .filter({ has: page.getByRole("button", { name: "Sign", exact: true }) });
+}
+
+async function readSignedCount(page: Page): Promise<number> {
+  const text = await page.getByText(/\d+ of 6 signed/).textContent();
+  return parseInt(text?.match(/^(\d+)/)?.[1] ?? "0", 10);
+}
+
+async function getCurrentDocIdFromRail(page: Page): Promise<string> {
+  const step = workflowRail(page).locator('[aria-current="step"]');
+  const text = (await step.textContent()) ?? "";
   for (const code of DOC_CODES) {
-    if ((await step.getByText(code, { exact: true }).count()) > 0) {
-      return code.toLowerCase();
-    }
+    if (text.includes(code)) return code.toLowerCase();
   }
   return "urs";
 }
 
-/**
- * Assign the signed-in user as sole approver via API (always — do not rely on the
- * ApproverPicker UI; avoids profile-link mis-clicks and disabled Assign button).
- */
-async function assignSelfAsApprover(page: Page, me: E2EUser, runId: string) {
-  await ensureOnWorkspace(page, runId);
-  await focusDocAwaitingSign(page);
-  const docId = await currentDocId(page);
+/** Click the first workflow step that is open for signing and wait for selection. */
+async function focusDocAwaitingSign(page: Page): Promise<void> {
+  const rail = workflowRail(page);
+  for (const status of OPEN_STATUSES) {
+    const steps = rail.getByRole("button", { name: new RegExp(`— ${status}$`) });
+    const count = await steps.count();
+    for (let i = 0; i < count; i++) {
+      const step = steps.nth(i);
+      const label = (await step.getAttribute("aria-label")) ?? "";
+      if (label.includes("Signed")) continue;
+      await step.click();
+      await expect(step).toHaveAttribute("aria-current", "step", { timeout: 15_000 });
+      return;
+    }
+  }
+  throw new Error("No open document found in the workflow rail");
+}
 
+async function needsApproverAssignment(page: Page): Promise<boolean> {
+  if (await approverDialog(page).isVisible().catch(() => false)) return true;
+  return workspaceMain(page)
+    .getByText(/Assign reviewers to open/i)
+    .isVisible()
+    .catch(() => false);
+}
+
+async function apiAssignApprovers(page: Page, me: E2EUser, runId: string, docId: string) {
   const res = await page.request.post("/api/assign-approvers", {
     data: { runId, docId, approverIds: [me.id] },
   });
@@ -68,18 +87,42 @@ async function assignSelfAsApprover(page: Page, me: E2EUser, runId: string) {
   }
 }
 
-/** Approve & Sign the currently open document in the workspace. */
-export async function signOpenDocument(page: Page, me: E2EUser, runId: string) {
-  await ensureOnWorkspace(page, runId);
-  await assignSelfAsApprover(page, me, runId);
-
+/**
+ * Assign reviewers via API (reliable for E2E) then reload so React workflow state
+ * matches the server. Falls back to clicking the modal if the API path fails.
+ */
+export async function assignReviewersIfNeeded(page: Page, me: E2EUser, runId: string) {
   const main = workspaceMain(page);
   const signBtn = main.getByRole("button", { name: "Approve & Sign" });
-  await expect(signBtn).toBeVisible({ timeout: 15 * 60 * 1000 });
-  await signBtn.click();
+  if (await signBtn.isVisible().catch(() => false)) return;
+  if (!(await needsApproverAssignment(page))) return;
 
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toBeVisible();
+  const docId = await getCurrentDocIdFromRail(page);
+  await apiAssignApprovers(page, me, runId, docId);
+
+  await page.goto(workspaceUrl(runId));
+  await focusDocAwaitingSign(page);
+
+  if (await needsApproverAssignment(page)) {
+    const modal = approverDialog(page);
+    await expect(modal).toBeVisible({ timeout: 15_000 });
+    await modal.getByTestId(`approver-user-${me.id}`).click();
+    const assignRes = page.waitForResponse(
+      (r) => r.url().includes("/api/assign-approvers") && r.request().method() === "POST",
+      { timeout: 60_000 },
+    );
+    await modal.getByTestId("approver-assign-btn").click();
+    const uiRes = await assignRes;
+    if (!uiRes.ok()) {
+      throw new Error(`assign-approvers UI fallback failed: ${uiRes.status()}`);
+    }
+    await expect(modal).toBeHidden({ timeout: 30_000 });
+  }
+}
+
+async function confirmSignModal(page: Page) {
+  const dialog = signModal(page);
+  await expect(dialog).toBeVisible({ timeout: 30_000 });
 
   const [response] = await Promise.all([
     page.waitForResponse(
@@ -95,6 +138,24 @@ export async function signOpenDocument(page: Page, me: E2EUser, runId: string) {
   }
 
   await expect(dialog).toBeHidden({ timeout: 30_000 });
+}
+
+/** Approve & Sign the currently selected open document in the workspace. */
+export async function signOpenDocument(page: Page, me: E2EUser, runId: string) {
+  await ensureOnWorkspace(page, runId);
+  await focusDocAwaitingSign(page);
+
+  const main = workspaceMain(page);
+  await expect(main.getByText("Drafting from the locked spec")).toBeHidden({
+    timeout: 15 * 60 * 1000,
+  });
+
+  await assignReviewersIfNeeded(page, me, runId);
+
+  const signBtn = main.getByRole("button", { name: "Approve & Sign" });
+  await expect(signBtn).toBeVisible({ timeout: 3 * 60 * 1000 });
+  await signBtn.click();
+  await confirmSignModal(page);
   await ensureOnWorkspace(page, runId);
 }
 
@@ -117,14 +178,41 @@ export async function waitForGenerationComplete(page: Page, runId: string) {
 export async function signAllCoreDocuments(page: Page, me: E2EUser, runId: string) {
   await waitForGenerationComplete(page, runId);
 
-  for (let i = 0; i < SIGN_ROUNDS; i++) {
+  let lastCount = -1;
+  for (let round = 0; round < MAX_SIGN_ROUNDS; round++) {
     await ensureOnWorkspace(page, runId);
+    const count = await readSignedCount(page);
+    if (count >= 6) break;
+
     await focusDocAwaitingSign(page);
-    await expect(workspaceMain(page).getByText("Drafting from the locked spec")).toBeHidden({
+
+    const main = workspaceMain(page);
+    await expect(main.getByText("Drafting from the locked spec")).toBeHidden({
       timeout: 15 * 60 * 1000,
     });
-    await signOpenDocument(page, me, runId);
+
+    await assignReviewersIfNeeded(page, me, runId);
+
+    const signBtn = main.getByRole("button", { name: "Approve & Sign" });
+    const canSign = await signBtn.isVisible({ timeout: 3 * 60 * 1000 }).catch(() => false);
+
+    if (!canSign) {
+      const nextCount = await readSignedCount(page);
+      if (nextCount >= 6) break;
+      if (nextCount === lastCount) {
+        throw new Error(
+          `Stuck at ${nextCount}/6 signed — Approve & Sign not visible on the open step.`,
+        );
+      }
+      lastCount = nextCount;
+      continue;
+    }
+
+    await signBtn.click();
+    await confirmSignModal(page);
+    lastCount = await readSignedCount(page);
   }
+
   await ensureOnWorkspace(page, runId);
   await expect(page.getByText("6 of 6 signed")).toBeVisible({ timeout: 60_000 });
 }

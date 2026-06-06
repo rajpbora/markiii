@@ -20,6 +20,8 @@ import { V2TopBar } from "@/components/v2/shell/V2TopBar";
 import { V2UserMenu } from "@/components/v2/shell/V2UserMenu";
 import { V2ProgressSegments } from "@/components/v2/shell/V2ProgressSegments";
 import { exportDocumentUrl, triggerDownload } from "@/lib/v2/adapters/api";
+import { cn } from "@/lib/utils";
+import { documentLayoutClass } from "@/lib/document/layout";
 
 type Phase = "pending" | "generating" | "done" | "error";
 
@@ -89,8 +91,13 @@ export function V2WorkspaceClient({
   const [reviewLoading, setReviewLoading] = useState<string | null>(null);
   const [reviewError, setReviewError] = useState<Record<string, string>>({});
   const editedDocs = useRef<Set<string>>(new Set());
+  const mainPaneRef = useRef<HTMLElement>(null);
   const pollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const polling = useRef(false);
+
+  useEffect(() => {
+    mainPaneRef.current?.scrollTo({ top: 0, left: 0 });
+  }, [selected]);
 
   useEffect(() => {
     if (GENERATED_DOC_ORDER.every((id) => initialMap.has(id))) return;
@@ -362,6 +369,7 @@ export function V2WorkspaceClient({
     sel?.phase === "done" &&
     !!sel.content &&
     selApprovers.length === 0;
+  const docLayoutClass = documentLayoutClass(sel?.content);
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-bg-app">
@@ -400,8 +408,14 @@ export function V2WorkspaceClient({
           onSelect={(id) => setSelected(id as GeneratedDocId)}
         />
 
-        <main id="main" className="flex min-h-0 flex-1 justify-center overflow-auto px-7 py-9">
-          <div className="w-full max-w-[760px]">
+        <main
+          id="main"
+          ref={mainPaneRef}
+          className="flex min-h-0 flex-1 justify-center overflow-auto px-7 py-9"
+        >
+          <div
+            className={cn("w-full", docLayoutClass)}
+          >
             {notice && (
               <div className="mb-4 rounded-sm border border-return-fg/30 bg-return-bg/50 px-3 py-2 text-[13px] text-return-fg">
                 {notice}
@@ -413,7 +427,9 @@ export function V2WorkspaceClient({
             ) : sel?.phase === "error" ? (
               <p className="text-[14px] text-return-fg">{sel.error}</p>
             ) : sel?.phase !== "done" || !sel.content ? (
-              <DraftingSkeleton />
+              <DraftingSkeleton layoutClass={docLayoutClass} />
+            ) : needsApprovers ? (
+              <ApproverGatePlaceholder docTitle={selTitle} />
             ) : (
               <FormViewEditor
                 docId={selected}
@@ -438,17 +454,6 @@ export function V2WorkspaceClient({
               />
             )}
 
-            {needsApprovers && (
-              <ApproverPicker
-                key={selected}
-                runId={runId}
-                docId={selected}
-                onAssigned={(state) => {
-                  setWorkflow(state as WorkflowState);
-                  setNotice(null);
-                }}
-              />
-            )}
           </div>
         </main>
 
@@ -467,6 +472,19 @@ export function V2WorkspaceClient({
           </div>
         </aside>
       </div>
+
+      {needsApprovers && (
+        <ApproverPicker
+          key={selected}
+          runId={runId}
+          docId={selected}
+          docName={selTitle}
+          onAssigned={(state) => {
+            setWorkflow(state as WorkflowState);
+            setNotice(null);
+          }}
+        />
+      )}
 
       {modalDocId && (
         <SignatureModal
@@ -510,9 +528,25 @@ function LockedCard({
   );
 }
 
-function DraftingSkeleton() {
+function ApproverGatePlaceholder({ docTitle }: { docTitle: string }) {
   return (
-    <div className="qf-fade-in w-full max-w-[760px] rounded-xs border border-hairline bg-paper p-10 shadow-doc">
+    <div className="qf-fade-in mx-auto mt-10 max-w-[640px] rounded-md border border-hairline bg-surface p-10 text-center shadow-card">
+      <h2 className="ui-h2 text-ink">Assign reviewers to open {docTitle}</h2>
+      <p className="mt-2 text-[13.5px] text-ink-secondary">
+        Choose who must sign this document before you can review and edit it.
+      </p>
+    </div>
+  );
+}
+
+function DraftingSkeleton({ layoutClass }: { layoutClass: string }) {
+  return (
+    <div
+      className={cn(
+        "qf-fade-in w-full rounded-xs border border-hairline bg-paper p-10 shadow-doc",
+        layoutClass,
+      )}
+    >
       <div className="h-5 w-1/3 animate-pulse rounded bg-hairline" />
       <div className="mt-6 flex flex-col gap-3">
         {[0, 1, 2, 3, 4].map((i) => (

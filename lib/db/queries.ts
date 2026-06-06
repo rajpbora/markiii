@@ -46,6 +46,22 @@ export class SpecNotLockedError extends Error {
   }
 }
 
+/** Thrown when draft edits are attempted on a locked spec. */
+export class SpecAlreadyLockedError extends Error {
+  constructor(runId: string) {
+    super(`Equipment spec for run ${runId} is locked and cannot be edited as draft.`);
+    this.name = "SpecAlreadyLockedError";
+  }
+}
+
+/** Thrown when no spec row exists for the run. */
+export class SpecNotFoundError extends Error {
+  constructor(runId: string) {
+    super(`No equipment spec for run ${runId}. Run discovery first.`);
+    this.name = "SpecNotFoundError";
+  }
+}
+
 interface CreateRunInput {
   activityKey: string;
   intakeText: string;
@@ -148,6 +164,29 @@ export async function upsertDraftSpec(
     { onConflict: "run_id" },
   );
   if (error) throw new Error(`upsertDraftSpec: ${error.message}`);
+}
+
+/**
+ * Patch SME-edited fields on a DRAFT spec without touching discovery metadata
+ * (source_refs, brochure_url, disambiguation). Refuses locked specs.
+ */
+export async function patchDraftSpec(
+  runId: string,
+  input: { spec: EquipmentSpec; field_status: SpecFieldStatusMap },
+): Promise<void> {
+  const existing = await getSpec(runId);
+  if (!existing) throw new SpecNotFoundError(runId);
+  if (existing.status === "locked") throw new SpecAlreadyLockedError(runId);
+  const db = getServerClient();
+  const { error } = await db
+    .from("equipment_specs")
+    .update({
+      spec: input.spec,
+      field_status: input.field_status,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("run_id", runId);
+  if (error) throw new Error(`patchDraftSpec: ${error.message}`);
 }
 
 /** THE GATE: flip the spec to locked. After this, downstream generation is permitted. */

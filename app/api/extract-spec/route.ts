@@ -5,7 +5,7 @@ import { getRun, upsertDraftSpec, appendAudit } from "@/lib/db/queries";
 import { deriveFieldStatus } from "@/lib/schemas/equipmentSpec";
 
 export const runtime = "nodejs";
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 /**
  * POST { runId, model, uploadedText? } — re-extract once a disambiguation answer pins the

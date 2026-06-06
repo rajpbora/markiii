@@ -14,8 +14,8 @@ export function RtmView({ doc }: { doc: RtmDocument }) {
 
       <CoverageBanner doc={doc} />
 
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left">
+      <div className="overflow-x-auto rounded-sm border border-hairline">
+        <table className="w-full min-w-[1040px] border-collapse text-left text-[12.5px]">
           <thead>
             <tr className="border-b border-line-strong">
               <Th>URS</Th>

@@ -25,6 +25,7 @@ export default async function V2VerifyPage({
   return (
     <V2WizardShell
       currentStep={2}
+      runId={data.runId}
       equipmentContext={
         <>
           Qualifying{" "}
